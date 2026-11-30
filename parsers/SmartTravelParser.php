@@ -501,8 +501,10 @@ class SmartTravelParser implements ParserInterface
                     'PENALTY'            => 0,
                     'CURRENCY'           => 'RUB',
                     'COUPONS'            => array(),
-                    'TAXES'              => array(
-                        array('CODE' => '', 'AMOUNT' => $itemAmount, 'EQUIVALENT_AMOUNT' => $itemAmount, 'VAT_RATE' => 0, 'VAT_AMOUNT' => 0),
+                    'TAXES'              => $this->buildRailTaxes(
+                        $itemAmount,
+                        $item,
+                        isset($item['Vat']) ? (float)$item['Vat'] : 0
                     ),
                     'PAYMENTS'           => array(
                         array('TYPE' => 'INVOICE', 'AMOUNT' => $itemAmount, 'EQUIVALENT_AMOUNT' => $itemAmount, 'RELATED_TICKET_NUMBER' => null),
@@ -626,18 +628,52 @@ class SmartTravelParser implements ParserInterface
 
     /**
      * Таксы из бланка.
-     * TAXES[0] (CODE="") = стоимость (тариф), TAXES[1] (CODE="VAT") = НДС
+     * Если есть ServicePrice или AdditionalPrice — тариф и SERVICE (НДС 20% на сервисе).
+     * Иначе TAXES[0] (CODE="") = вся сумма, TAXES[1] (CODE="VAT") = НДС.
      */
     private function buildTaxesFromBlank($blank, $orderItem)
     {
         $blankAmount = isset($blank['Amount']) ? (float)$blank['Amount'] : 0;
         $vat = isset($orderItem['Vat']) ? (float)$orderItem['Vat'] : 0;
+        return $this->buildRailTaxes($blankAmount, $blank, $vat);
+    }
+
+    /**
+     * Тариф и, при отдельной сервисной сумме, строка SERVICE.
+     *
+     * @param float $amount
+     * @param array $source — бланк или позиция с BaseFare / ServicePrice / AdditionalPrice / FiscalData
+     * @param float $vatFallback
+     * @return array
+     */
+    private function buildRailTaxes($amount, $source, $vatFallback)
+    {
+        if (!is_array($source)) {
+            $source = array();
+        }
+        $service = (isset($source['ServicePrice']) ? (float)$source['ServicePrice'] : 0)
+            + (isset($source['AdditionalPrice']) ? (float)$source['AdditionalPrice'] : 0);
+        if ($service > 0) {
+            $baseFare = isset($source['BaseFare']) ? (float)$source['BaseFare'] : 0;
+            $tariff = $baseFare > 0 ? $baseFare : ($amount - $service);
+            $vatAmount = round($service * 20 / 120, 2);
+            return array(
+                array(
+                    'CODE' => '', 'AMOUNT' => $tariff, 'EQUIVALENT_AMOUNT' => $tariff,
+                    'VAT_RATE' => 0, 'VAT_AMOUNT' => 0,
+                ),
+                array(
+                    'CODE' => 'SERVICE', 'AMOUNT' => $service, 'EQUIVALENT_AMOUNT' => $service,
+                    'VAT_RATE' => 20, 'VAT_AMOUNT' => $vatAmount,
+                ),
+            );
+        }
 
         $taxes = array(
             array(
                 'CODE'              => '',
-                'AMOUNT'            => $blankAmount,
-                'EQUIVALENT_AMOUNT' => $blankAmount,
+                'AMOUNT'            => $amount,
+                'EQUIVALENT_AMOUNT' => $amount,
                 'VAT_RATE'          => 0,
                 'VAT_AMOUNT'        => 0,
             ),
@@ -645,8 +681,8 @@ class SmartTravelParser implements ParserInterface
 
         // НДС из FiscalData бланка (если есть)
         $blankVat = 0;
-        if (isset($blank['FiscalData']) && is_array($blank['FiscalData'])) {
-            $fiscalData = $blank['FiscalData'];
+        if (isset($source['FiscalData']) && is_array($source['FiscalData'])) {
+            $fiscalData = $source['FiscalData'];
             if (!isset($fiscalData[0])) {
                 $fiscalData = array($fiscalData);
             }
@@ -665,7 +701,7 @@ class SmartTravelParser implements ParserInterface
             }
         }
 
-        $actualVat = $blankVat > 0 ? $blankVat : $vat;
+        $actualVat = $blankVat > 0 ? $blankVat : $vatFallback;
         if ($actualVat > 0) {
             $taxes[] = array(
                 'CODE'              => 'VAT',
