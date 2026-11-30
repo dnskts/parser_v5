@@ -635,10 +635,37 @@ class ApiSender
         if ($httpCode === 502 || $httpCode === 503) {
             return "Сервер 1С временно недоступен (HTTP {$httpCode}). Повторите позже.";
         }
-        return $this->withServerResponse(
-            "Неожиданный HTTP-код: {$httpCode}.",
-            $response
-        );
+        // Без «Неожиданный HTTP-код» / «Ответ:» — сразу код и текст 1С
+        return $this->formatHttpCodeWithBody($httpCode, $response);
+    }
+
+    /**
+     * Сообщение вида «Код: 400. …текст ответа 1С…» (без префиксов «Неожиданный» / «Ответ:»).
+     *
+     * @param int         $httpCode
+     * @param string|null $response
+     * @param int         $maxLen
+     * @return string
+     */
+    private function formatHttpCodeWithBody($httpCode, $response, $maxLen = 500)
+    {
+        $prefix = 'Код: ' . (int)$httpCode . '.';
+        $text = trim((string)$response);
+        if ($text === '') {
+            return $prefix;
+        }
+        $oneLine = preg_replace('/\s+/u', ' ', $text);
+        if (!is_string($oneLine) || $oneLine === '') {
+            $oneLine = $text;
+        }
+        if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+            if (mb_strlen($oneLine, 'UTF-8') > $maxLen) {
+                $oneLine = mb_substr($oneLine, 0, $maxLen, 'UTF-8') . '…';
+            }
+        } elseif (strlen($oneLine) > $maxLen) {
+            $oneLine = substr($oneLine, 0, $maxLen) . '…';
+        }
+        return $prefix . ' ' . $oneLine;
     }
 
     /**

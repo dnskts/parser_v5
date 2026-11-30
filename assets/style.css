@@ -821,32 +821,246 @@ a.btn {
     background-color: #fde8ef;
 }
 
-.test-choice-label {
+/* ----------------------------------------------------------
+   Модалка «Тестовый запрос» — стиль Битрикс24
+   ---------------------------------------------------------- */
+
+.b24-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 48px 16px 24px;
+    background: rgba(0, 51, 102, 0.35);
+    overflow: auto;
+    box-sizing: border-box;
+}
+
+.b24-modal__dialog {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 72px);
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+}
+
+.b24-modal__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid #edeef0;
+    background: #f8f9fb;
+}
+
+.b24-modal__title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: #333;
+    letter-spacing: -0.01em;
+}
+
+.b24-modal__subtitle {
+    margin: 4px 0 0;
     font-size: 13px;
-    margin: 8px 0 4px;
-    color: #444;
+    line-height: 1.4;
+    color: #828b95;
+}
+
+.b24-modal__close {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #a8adb4;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.b24-modal__close:hover {
+    background: #e6e9ec;
+    color: #535c69;
+}
+
+.b24-modal__body {
+    padding: 16px 20px 8px;
+    overflow: auto;
+    flex: 1 1 auto;
+}
+
+.b24-modal__footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 1px solid #edeef0;
+    background: #f8f9fb;
+}
+
+.b24-modal__status {
+    min-height: 1.2em;
+    margin: 4px 0 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #525c69;
+}
+
+.b24-field {
+    margin-bottom: 14px;
+}
+
+.b24-field__label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #525c69;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.b24-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 4px 0 14px;
+}
+
+.b24-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: #333;
+    cursor: pointer;
+    user-select: none;
+}
+
+.b24-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: #2fc6f6;
+}
+
+.b24-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.b24-input {
+    display: block;
+}
+
+.b24-input input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 2px;
+    padding: 8px 12px;
+    border: 1px solid #c6cdd3;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 14px;
+    color: #333;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.b24-input input:focus {
+    border-color: #2fc6f6;
+    box-shadow: 0 0 0 3px rgba(47, 198, 246, 0.2);
+}
+
+.b24-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+
+.b24-btn:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+
+.b24-btn--primary {
+    background: #2fc6f6;
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.b24-btn--primary:hover:not(:disabled) {
+    background: #26b4e0;
+}
+
+.b24-btn--light {
+    background: #fff;
+    color: #525c69;
+    border: 1px solid #c6cdd3;
+}
+
+.b24-btn--light:hover:not(:disabled) {
+    background: #eef2f4;
 }
 
 .test-choice-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 8px;
+    gap: 8px;
 }
 
 .test-choice {
-    border: 1px solid #cbd5e0;
+    border: 1px solid #c6cdd3;
     background: #fff;
-    border-radius: 4px;
-    padding: 4px 10px;
+    border-radius: 18px;
+    padding: 6px 14px;
     cursor: pointer;
     font-size: 13px;
+    color: #525c69;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.test-choice:hover {
+    border-color: #2fc6f6;
+    color: #333;
 }
 
 .test-choice--on {
-    background: #2b6cb0;
-    border-color: #2b6cb0;
-    color: #fff;
+    background: rgba(47, 198, 246, 0.15);
+    border-color: #2fc6f6;
+    color: #0b7fa6;
+    font-weight: 600;
+}
+
+@media (max-width: 520px) {
+    .b24-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .b24-modal {
+        padding: 16px 8px;
+    }
 }
 
 /* Подсветка строки при выделении */

@@ -205,63 +205,75 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
         </section>
     </main>
 
-    <div id="testOrderModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);">
-        <div style="position:absolute;top:8%;left:50%;transform:translateX(-50%);width:min(640px,94vw);max-height:86vh;overflow:auto;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.3);padding:16px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <strong>Тестовый запрос</strong>
-                <button type="button" id="testOrderClose" class="btn btn--secondary" style="padding:2px 10px;">✕</button>
-            </div>
-            <p style="margin:0 0 12px;font-size:13px;color:#555;">Новый заказ на Тестова Теста Тестовича. Агент 161 — Курицын Денис.</p>
-            <div class="test-choice-label">Тип</div>
-            <div class="test-choice-row" id="testOrderTypes">
-                <button type="button" class="test-choice test-choice--on" data-value="air">Авиабилет</button>
-                <button type="button" class="test-choice" data-value="rail">ЖД-билет</button>
-                <button type="button" class="test-choice" data-value="emd">EMD</button>
-                <button type="button" class="test-choice" data-value="hotel">Отель</button>
-            </div>
-            <div class="test-choice-label">Поставщик</div>
-            <div class="test-choice-row" id="testOrderSuppliers">
-                <?php foreach ($suppliers as $s): ?>
-                    <button type="button" class="test-choice<?php echo $s['folder'] === 'moyagent' ? ' test-choice--on' : ''; ?>" data-value="<?php echo htmlspecialchars($s['folder']); ?>"><?php echo htmlspecialchars($s['name']); ?></button>
-                <?php endforeach; ?>
-            </div>
-            <div class="test-choice-label">Статус</div>
-            <div class="test-choice-row" id="testOrderStatuses">
-                <button type="button" class="test-choice test-choice--on" data-value="продажа">Продажа</button>
-                <button type="button" class="test-choice" data-value="возврат">Возврат</button>
-            </div>
-            <div style="display:flex;gap:16px;margin:8px 0 12px;font-size:13px;">
-                <label><input type="checkbox" id="testFeeOn" checked> Сбор поставщика</label>
-                <label><input type="checkbox" id="testCommissionOn" checked> Комиссия</label>
-            </div>
-            <div style="margin-bottom:12px;">
-                <button type="button" id="testOrderRandom" class="btn btn--outline">Рандом</button>
-            </div>
-            <div id="testSegmentsBlock">
-                <div class="test-choice-label">Сегменты</div>
-                <div class="test-choice-row" id="testOrderSegments">
-                    <button type="button" class="test-choice test-choice--on" data-value="1">1</button>
-                    <button type="button" class="test-choice" data-value="2">2</button>
-                    <button type="button" class="test-choice" data-value="3">3</button>
+    <div id="testOrderModal" class="b24-modal" style="display:none;" aria-hidden="true">
+        <div class="b24-modal__dialog" role="dialog" aria-labelledby="testOrderTitle">
+            <div class="b24-modal__header">
+                <div>
+                    <h2 id="testOrderTitle" class="b24-modal__title">Тестовый запрос</h2>
+                    <p class="b24-modal__subtitle">Новый заказ на Тестова Теста Тестовича · агент 161 — Курицын Денис</p>
                 </div>
+                <button type="button" id="testOrderClose" class="b24-modal__close" title="Закрыть" aria-label="Закрыть">×</button>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:13px;">
-                <label>Сумма билета
-                    <input type="number" id="testAmount" min="0" step="0.01" placeholder="1–1000" style="display:block;width:120px;margin-top:4px;">
-                </label>
-                <label>Сбор поставщика
-                    <input type="number" id="testFee" min="0" step="0.01" placeholder="50–200" style="display:block;width:120px;margin-top:4px;">
-                </label>
-                <label>Комиссия
-                    <input type="number" id="testCommission" min="0" step="0.01" placeholder="50–200" style="display:block;width:120px;margin-top:4px;">
-                </label>
-                <label id="testPenaltyLabel" style="display:none;">Штраф
-                    <input type="number" id="testPenalty" min="0" step="0.01" value="0" style="display:block;width:120px;margin-top:4px;">
-                </label>
+            <div class="b24-modal__body">
+                <div class="b24-field">
+                    <div class="b24-field__label">Тип</div>
+                    <div class="test-choice-row" id="testOrderTypes">
+                        <button type="button" class="test-choice test-choice--on" data-value="air">Авиабилет</button>
+                        <button type="button" class="test-choice" data-value="rail">ЖД-билет</button>
+                        <button type="button" class="test-choice" data-value="emd">EMD</button>
+                        <button type="button" class="test-choice" data-value="hotel">Отель</button>
+                    </div>
+                </div>
+                <div class="b24-field">
+                    <div class="b24-field__label">Поставщик</div>
+                    <div class="test-choice-row" id="testOrderSuppliers">
+                        <?php foreach ($suppliers as $s): ?>
+                            <button type="button" class="test-choice<?php echo $s['folder'] === 'moyagent' ? ' test-choice--on' : ''; ?>" data-value="<?php echo htmlspecialchars($s['folder']); ?>"><?php echo htmlspecialchars($s['name']); ?></button>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <div class="b24-field">
+                    <div class="b24-field__label">Статус</div>
+                    <div class="test-choice-row" id="testOrderStatuses">
+                        <button type="button" class="test-choice test-choice--on" data-value="продажа">Продажа</button>
+                        <button type="button" class="test-choice" data-value="возврат">Возврат</button>
+                    </div>
+                </div>
+                <div class="b24-checks">
+                    <label class="b24-check"><input type="checkbox" id="testFeeOn" checked> <span>Сбор поставщика</span></label>
+                    <label class="b24-check"><input type="checkbox" id="testCommissionOn" checked> <span>Комиссия</span></label>
+                </div>
+                <div id="testSegmentsBlock" class="b24-field">
+                    <div class="b24-field__label">Сегменты</div>
+                    <div class="test-choice-row" id="testOrderSegments">
+                        <button type="button" class="test-choice test-choice--on" data-value="1">1</button>
+                        <button type="button" class="test-choice" data-value="2">2</button>
+                        <button type="button" class="test-choice" data-value="3">3</button>
+                    </div>
+                </div>
+                <div class="b24-grid">
+                    <label class="b24-input">
+                        <span class="b24-field__label">Сумма билета</span>
+                        <input type="number" id="testAmount" min="0" step="0.01" placeholder="1–1000">
+                    </label>
+                    <label class="b24-input">
+                        <span class="b24-field__label">Сбор поставщика</span>
+                        <input type="number" id="testFee" min="0" step="0.01" placeholder="50–200">
+                    </label>
+                    <label class="b24-input">
+                        <span class="b24-field__label">Комиссия</span>
+                        <input type="number" id="testCommission" min="0" step="0.01" placeholder="50–200">
+                    </label>
+                    <label class="b24-input" id="testPenaltyLabel" style="display:none;">
+                        <span class="b24-field__label">Штраф</span>
+                        <input type="number" id="testPenalty" min="0" step="0.01" value="0">
+                    </label>
+                </div>
+                <p id="testOrderStatus" class="b24-modal__status" role="status"></p>
             </div>
-            <div style="display:flex;align-items:flex-start;gap:12px;">
-                <button type="button" id="testOrderSend" class="btn">Отправить</button>
-                <span id="testOrderStatus" style="font-size:13px;color:#333;line-height:1.4;"></span>
+            <div class="b24-modal__footer">
+                <button type="button" id="testOrderRandom" class="b24-btn b24-btn--light">Рандом</button>
+                <button type="button" id="testOrderSend" class="b24-btn b24-btn--primary">Отправить</button>
             </div>
         </div>
     </div>
@@ -566,16 +578,20 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
         bindChoices('testOrderSuppliers');
         bindChoices('testOrderStatuses', syncTestForm);
         bindChoices('testOrderSegments');
-        document.getElementById('btnTestOrder').addEventListener('click', function() {
+        function openTestModal() {
             testStatus.textContent = '';
             syncTestForm();
-            testModal.style.display = 'block';
-        });
-        document.getElementById('testOrderClose').addEventListener('click', function() {
+            testModal.style.display = 'flex';
+            testModal.setAttribute('aria-hidden', 'false');
+        }
+        function closeTestModal() {
             testModal.style.display = 'none';
-        });
+            testModal.setAttribute('aria-hidden', 'true');
+        }
+        document.getElementById('btnTestOrder').addEventListener('click', openTestModal);
+        document.getElementById('testOrderClose').addEventListener('click', closeTestModal);
         testModal.addEventListener('click', function(e) {
-            if (e.target === testModal) testModal.style.display = 'none';
+            if (e.target === testModal) closeTestModal();
         });
         document.getElementById('testOrderRandom').addEventListener('click', function() {
             selectChoice('testOrderSegments', String(1 + Math.floor(Math.random() * 3)));

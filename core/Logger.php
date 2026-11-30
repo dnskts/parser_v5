@@ -267,12 +267,29 @@ class Logger
         if (strpos($l, 'начата обработка файлов') !== false) {
             return 'drop';
         }
+        // Шум: пустые папки и загрузка парсеров (больше не пишем, старые строки скрываем)
+        if (strpos($l, 'нет новых файлов') !== false) {
+            return 'drop';
+        }
+        if (strpos($l, 'всего загружено парсеров') !== false) {
+            return 'drop';
+        }
+        if (strpos($l, 'загружен парсер') !== false) {
+            return 'drop';
+        }
+        if (strpos($l, 'зарегистрирован') !== false && strpos($l, 'парсер') !== false) {
+            return 'drop';
+        }
+        if (strpos($l, 'обнаружен парсер') !== false) {
+            return 'drop';
+        }
         // Итог запуска Processor
         if (strpos($l, 'обработка завершена:') !== false) {
             return 'runs';
         }
-        // Служебные (как бывший isServiceLogLine в app.js)
-        if (strpos($l, 'нет новых файлов') !== false) {
+        // Служебные
+        // «Импорт currencies: …», «Импорт справочников: …» и т.п.
+        if (strpos($l, 'импорт') !== false) {
             return 'service';
         }
         if (strpos($l, 'import_references') !== false) {
@@ -288,15 +305,6 @@ class Logger
             return 'service';
         }
         if (strpos($l, 'parsermanager') !== false) {
-            return 'service';
-        }
-        if (strpos($l, 'зарегистрирован') !== false && strpos($l, 'парсер') !== false) {
-            return 'service';
-        }
-        if (strpos($l, 'загружен') !== false && strpos($l, 'парсер') !== false) {
-            return 'service';
-        }
-        if (strpos($l, 'обнаружен парсер') !== false) {
             return 'service';
         }
 

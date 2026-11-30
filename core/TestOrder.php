@@ -338,13 +338,48 @@ class TestOrder
     }
 
     /**
+     * ЖД-вокзал: в названии «ЖД»/«вокзал», либо название целиком капслоком
+     * (типично для станций в справочнике; аэропорты обычно в обычном регистре).
+     *
      * @param string $name
      * @return bool
      */
     private function isRailPlace($name)
     {
-        return mb_stripos($name, 'ЖД', 0, 'UTF-8') !== false
-            || mb_stripos($name, 'вокзал', 0, 'UTF-8') !== false;
+        $name = trim((string)$name);
+        if ($name === '') {
+            return false;
+        }
+        if (mb_stripos($name, 'ЖД', 0, 'UTF-8') !== false
+            || mb_stripos($name, 'вокзал', 0, 'UTF-8') !== false) {
+            return true;
+        }
+        return $this->isAllCapsName($name);
+    }
+
+    /**
+     * Название из букв в верхнем регистре (пробелы/цифры/знаки не мешают).
+     * Короткие коды из 1–2 букв не считаем вокзалами.
+     *
+     * @param string $name
+     * @return bool
+     */
+    private function isAllCapsName($name)
+    {
+        $letters = preg_replace('/[^\p{L}]+/u', '', $name);
+        if (!is_string($letters) || $letters === '') {
+            return false;
+        }
+        if (function_exists('mb_strlen') && function_exists('mb_strtoupper')) {
+            if (mb_strlen($letters, 'UTF-8') < 3) {
+                return false;
+            }
+            return $letters === mb_strtoupper($letters, 'UTF-8');
+        }
+        if (strlen($letters) < 3) {
+            return false;
+        }
+        return $letters === strtoupper($letters);
     }
 
     /**

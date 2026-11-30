@@ -101,20 +101,11 @@ class ParserManager
                     // Получаем имя папки, за которую отвечает этот парсер
                     $folder = $parser->getSupplierFolder();
                     
-                    // Добавляем парсер в карту
+                    // Добавляем парсер в карту (без лога — иначе app.log засоряется на каждый опрос)
                     $this->parsers[$folder] = $parser;
-                    
-                    $this->logger->info(
-                        "Загружен парсер: {$parser->getSupplierName()} "
-                        . "(папка: {$folder}, файл: " . basename($file) . ")"
-                    );
                 }
             }
         }
-
-        // Выводим итоговую информацию
-        $count = count($this->parsers);
-        $this->logger->info("Всего загружено парсеров: {$count}");
     }
 
     /**

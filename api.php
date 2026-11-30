@@ -529,6 +529,26 @@ switch ($action) {
             $sent = !empty($sendResult['success']);
             $sendMessage = isset($sendResult['message']) ? $sendResult['message'] : '';
         }
+
+        // В «Обработка файлов» на index.php — как у обычных файлов
+        require_once BASE_DIR . '/core/ParserManager.php';
+        require_once BASE_DIR . '/core/Processor.php';
+        $testPm = new ParserManager(BASE_DIR . '/parsers', $logger);
+        $testParser = $testPm->getParser($testSupplier);
+        $supplierTitle = $testParser ? $testParser->getSupplierName() : $testSupplier;
+        $logger->info("Поставщик \"{$supplierTitle}\": найдено 1 файл(ов) (тест)");
+        $logger->info('Обработка файла: test');
+        $hint = Processor::formatOrderSuccessHint($testOrder);
+        $hintBlock = ($hint !== '') ? $hint . ' -> ' : '';
+        $logger->success("Файл test успешно обработан -> {$hintBlock}JSON: {$testFile}");
+        if (!$check['allowed']) {
+            $logger->info("API 1С: {$sendMessage}");
+        } elseif ($sent) {
+            $logger->info("API 1С: {$sendMessage}");
+        } else {
+            $logger->warning("API 1С: {$sendMessage}");
+        }
+
         echo json_encode(array(
             'status' => 'ok',
             'sent' => $sent,
@@ -920,8 +940,8 @@ switch ($action) {
                         ? $setupTypeLabels[$changedType]
                         : $changedType;
                     $setupChanges[] = $isEnabled
-                        ? "Setup: «{$supplierTitle}» — поставлена галка «{$typeTitle}», заказы этого типа отправляются в 1С"
-                        : "Setup: «{$supplierTitle}» — снята галка «{$typeTitle}», заказы этого типа в 1С не отправляются";
+                        ? "Setup: «{$supplierTitle}» — «{$typeTitle}» - заказы этого типа отправляются в 1С"
+                        : "Setup: «{$supplierTitle}» — «{$typeTitle}» - заказы этого типа в 1С не отправляются";
                 }
             }
 
@@ -1083,9 +1103,8 @@ switch ($action) {
      * сохранение галок, пропуски отправки в 1С.
      * GET: offset (пропуск подходящих строк с конца, 0=новые), limit (1..200).
      *
-     * Отдельное действие, а не часть блока setup_get/setup_save: там создаётся
-     * ParserManager, который на каждом вызове пишет в app.log «Загружен парсер…»,
-     * а здесь опрос идёт раз в несколько секунд — журнал засорялся бы сам собой.
+     * Отдельное действие, а не часть блока setup_get/setup_save (там тяжелее
+     * инициализация). Опрос журнала идёт раз в несколько секунд.
      */
     case 'setup_logs':
         if (session_status() === PHP_SESSION_NONE) {

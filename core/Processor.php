@@ -167,13 +167,13 @@ class Processor
                 is_array($jsonInputFiles) ? $jsonInputFiles : array()
             );
 
+            // Пустая папка — молча пропускаем (в журнал не пишем)
             if (empty($allInputFiles)) {
-                $this->logger->info("Поставщик \"{$parser->getSupplierName()}\": нет новых файлов");
                 continue;
             }
 
             $this->logger->info(
-                "Поставщик \"{$parser->getSupplierName()}\": найдено " 
+                "Поставщик \"{$parser->getSupplierName()}\": найдено "
                 . count($allInputFiles) . " файл(ов)"
             );
 
@@ -207,12 +207,18 @@ class Processor
                     }
 
                     $savedJsonFiles = array();
+                    $successHints = array();
                     foreach ($ordersList as $singleOrder) {
                         // Обогащение справочниками (подстановка UID)
                         $refResult = $this->referenceManager->enrich($singleOrder, $folder, $fileName);
                         $singleOrder = $refResult['order'];
                         foreach ($refResult['warnings'] as $refWarn) {
                             $this->logger->warning($refWarn);
+                        }
+
+                        $hint = self::formatOrderSuccessHint($singleOrder);
+                        if ($hint !== '') {
+                            $successHints[] = $hint;
                         }
 
                         $jsonFileName = $this->saveJson($singleOrder, $fileName, $folder);
@@ -256,8 +262,11 @@ class Processor
                     );
 
                     $jsonList = implode(', ', $savedJsonFiles);
+                    $hintBlock = !empty($successHints)
+                        ? implode(' ; ', $successHints) . ' -> '
+                        : '';
                     $this->logger->success(
-                        "Файл {$fileName} успешно обработан -> JSON: {$jsonList}"
+                        "Файл {$fileName} успешно обработан -> {$hintBlock}JSON: {$jsonList}"
                     );
                     $totalProcessed++;
                 } catch (Exception $e) {
@@ -335,12 +344,18 @@ class Processor
                 $ordersList = array_values($orderData);
             }
 
+            $successHints = array();
             foreach ($ordersList as $singleOrder) {
                 // Обогащение справочниками (подстановка UID)
                 $refResult = $this->referenceManager->enrich($singleOrder, $folder, $fileName);
                 $singleOrder = $refResult['order'];
                 foreach ($refResult['warnings'] as $refWarn) {
                     $this->logger->warning($refWarn);
+                }
+
+                $hint = self::formatOrderSuccessHint($singleOrder);
+                if ($hint !== '') {
+                    $successHints[] = $hint;
                 }
 
                 $jsonFileName = $this->saveJson($singleOrder, $fileName, $folder);
@@ -372,7 +387,13 @@ class Processor
             );
 
             $result['processed'] = count($ordersList);
-            $this->logger->success("processSingleFile: {$fileName} -> " . count($ordersList) . " заказ(ов)");
+            $jsonList = implode(', ', $result['json_files']);
+            $hintBlock = !empty($successHints)
+                ? implode(' ; ', $successHints) . ' -> '
+                : '';
+            $this->logger->success(
+                "Файл {$fileName} успешно обработан -> {$hintBlock}JSON: {$jsonList}"
+            );
 
         } catch (Exception $e) {
             $this->logger->error("processSingleFile: ошибка {$fileName}: " . $e->getMessage());
@@ -426,6 +447,65 @@ class Processor
         Utils::ensureOwnership($jsonFilePath);
 
         return $jsonFileName;
+    }
+
+    /**
+     * Краткая сводка заказа для SUCCESS в журнале «Обработка файлов»:
+     * «номер | авиакомпания | пассажир» (несколько продуктов — через « ; »).
+     *
+     * @param array $order — ORDER после enrich()
+     * @return string
+     */
+    public static function formatOrderSuccessHint($order)
+    {
+        if (!is_array($order) || empty($order['PRODUCTS']) || !is_array($order['PRODUCTS'])) {
+            return '';
+        }
+
+        $parts = array();
+        foreach ($order['PRODUCTS'] as $product) {
+            if (!is_array($product)) {
+                continue;
+            }
+            $number = isset($product['NUMBER']) ? trim((string)$product['NUMBER']) : '';
+            $carrier = self::formatCarrierForLog(
+                isset($product['CARRIER']) ? $product['CARRIER'] : ''
+            );
+            $traveller = isset($product['TRAVELLER']) ? trim((string)$product['TRAVELLER']) : '';
+            if ($number === '' && $carrier === '' && $traveller === '') {
+                continue;
+            }
+            $parts[] = $number . ' | ' . $carrier . ' | ' . $traveller;
+        }
+
+        return implode(' ; ', $parts);
+    }
+
+    /**
+     * Код/название перевозчика для лога (после enrich — объект {UID,CODE,NAME}).
+     *
+     * @param mixed $value
+     * @return string
+     */
+    public static function formatCarrierForLog($value)
+    {
+        if (is_array($value)) {
+            if (isset($value['CODE']) && trim((string)$value['CODE']) !== '') {
+                return trim((string)$value['CODE']);
+            }
+            if (isset($value['NAME']) && trim((string)$value['NAME']) !== '') {
+                return trim((string)$value['NAME']);
+            }
+            return '';
+        }
+        if (is_string($value) || is_numeric($value)) {
+            $s = trim((string)$value);
+            if ($s === ApiSender::RAIL_CARRIER_UID) {
+                return 'РЖД';
+            }
+            return $s;
+        }
+        return '';
     }
 
     /**
