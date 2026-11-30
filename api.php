@@ -19,6 +19,7 @@
  * - action=api_json     — payload в формате 1С из json_api/ (GET: file)
  * - action=save_api_json — сохранить отредактированный payload (POST: file, content)
  * - action=data_rows    — порция строк таблицы по поставщику (GET: supplier, offset, limit, sort, dir)
+ * - action=test_order   — случайный тестовый заказ (POST: type, supplier) и отправка в 1С
  * - action=import_references — импорт справочников: multipart .txt и/или папка references/import/ (POST, сессия Setup)
  * - action=setup_get    — поставщики и галки отправки в 1С (GET, только из setup.php)
  * - action=setup_save   — сохранение галок отправки в 1С (POST, только из setup.php)
@@ -463,6 +464,72 @@ switch ($action) {
         break;
 
     /**
+     * Случайный тестовый заказ: json/test_{supplier}_….json и отправка в 1С.
+     * POST: type=air|rail|emd|hotel, supplier=папка парсера.
+     */
+    case 'test_order':
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(array('status' => 'error', 'message' => 'Требуется POST-запрос'), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        $testInput = json_decode(file_get_contents('php://input'), true);
+        $testType = (is_array($testInput) && isset($testInput['type'])) ? (string)$testInput['type'] : '';
+        $testSupplier = (is_array($testInput) && isset($testInput['supplier'])) ? (string)$testInput['supplier'] : '';
+        require_once BASE_DIR . '/core/TestOrder.php';
+        require_once BASE_DIR . '/core/ApiSender.php';
+        require_once BASE_DIR . '/core/SendPolicy.php';
+        $testSettings = SettingsStore::load($configFile);
+        $uidProfile = isset($testSettings['references']['uid_profile'])
+            ? $testSettings['references']['uid_profile']
+            : 'prod';
+        try {
+            $factory = new TestOrder(BASE_DIR . '/references', $uidProfile);
+            $built = $factory->build($testType, $testSupplier);
+        } catch (Exception $e) {
+            http_response_code(400);
+            echo json_encode(array('status' => 'error', 'message' => $e->getMessage()), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        $testOrder = $built['order'];
+        $testFile = $built['file'];
+        $jsonDir = BASE_DIR . '/json';
+        Utils::ensureDirectory($jsonDir);
+        $encodedOrder = json_encode($testOrder, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $jsonPath = $jsonDir . '/' . $testFile;
+        if ($encodedOrder === false || file_put_contents($jsonPath, $encodedOrder, LOCK_EX) === false) {
+            http_response_code(500);
+            echo json_encode(array('status' => 'error', 'message' => 'Не удалось записать JSON'), JSON_UNESCAPED_UNICODE);
+            break;
+        }
+        Utils::ensureOwnership($jsonPath);
+
+        $apiConfig = isset($testSettings['api']) ? $testSettings['api'] : array();
+        $apiSender = new ApiSender($apiConfig, BASE_DIR . '/logs/api_send.log', BASE_DIR . '/json_api');
+        $apiSender->writeApiPayload($testOrder, $testFile);
+        $policy = new SendPolicy(isset($testSettings['setup']) ? $testSettings['setup'] : array());
+        $check = $policy->checkOrder($testSupplier, $testOrder);
+        $sendMessage = '';
+        $sent = false;
+        if (!$check['allowed']) {
+            $sendMessage = "Отправка отключена для типа «{$check['blocked_status']}» (поставщик {$testSupplier})";
+            $apiSender->logSkipped($testFile, 'test', $sendMessage);
+        } else {
+            $sendResult = $apiSender->send($testOrder, $testFile, 'test');
+            $sent = !empty($sendResult['success']);
+            $sendMessage = isset($sendResult['message']) ? $sendResult['message'] : '';
+        }
+        echo json_encode(array(
+            'status' => 'ok',
+            'sent' => $sent,
+            'message' => $sent ? 'Тестовый заказ отправлен в 1С' : ('Заказ записан в таблицу. ' . $sendMessage),
+            'supplier' => $testSupplier,
+            'file' => $testFile,
+            'number' => $testOrder['PRODUCTS'][0]['NUMBER']
+        ), JSON_UNESCAPED_UNICODE);
+        break;
+
+    /**
      * ПОРЦИЯ СТРОК ТАБЛИЦЫ ДАННЫХ (для вкладок и «Загрузить ещё»)
      * GET: supplier (обязательно), offset (0), limit (50), sort (parsed_at|issue_date), dir (asc|desc)
      */
@@ -485,10 +552,12 @@ switch ($action) {
         $jsonDir = BASE_DIR . '/json';
         $allFiles = array();
         if (is_dir($jsonDir)) {
-            $allFiles = glob($jsonDir . '/' . $supplier . '_*.json');
-            if ($allFiles === false) {
-                $allFiles = array();
-            }
+            $ownFiles = glob($jsonDir . '/' . $supplier . '_*.json');
+            $testFiles = glob($jsonDir . '/test_' . $supplier . '_*.json');
+            $allFiles = array_merge(
+                is_array($ownFiles) ? $ownFiles : array(),
+                is_array($testFiles) ? $testFiles : array()
+            );
             usort($allFiles, function ($a, $b) use ($sortDir) {
                 $cmp = filemtime($b) - filemtime($a);
                 return ($sortDir === 'asc') ? -$cmp : $cmp;

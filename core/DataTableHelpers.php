@@ -112,9 +112,11 @@ function buildRowsFromJsonFile($filePath)
             $points = array();
             foreach ($product['SEGMENTS'] as $seg) {
                 if (empty($points)) {
-                    $points[] = isset($seg['DEPARTURE_RAILWAY_STATION']) ? $seg['DEPARTURE_RAILWAY_STATION'] : '';
+                    $dep = isset($seg['DEPARTURE_RAILWAY_STATION']) ? $seg['DEPARTURE_RAILWAY_STATION'] : '';
+                    $points[] = is_array($dep) && isset($dep['CODE']) ? $dep['CODE'] : $dep;
                 }
-                $points[] = isset($seg['ARRIVAL_RAILWAY_STATION']) ? $seg['ARRIVAL_RAILWAY_STATION'] : '';
+                $arr = isset($seg['ARRIVAL_RAILWAY_STATION']) ? $seg['ARRIVAL_RAILWAY_STATION'] : '';
+                $points[] = is_array($arr) && isset($arr['CODE']) ? $arr['CODE'] : $arr;
             }
             $route = implode(' → ', array_filter($points));
         } elseif (!empty($product['HOTEL'])) {
@@ -270,6 +272,7 @@ function buildRowsFromJsonFile($filePath)
 
         $rows[] = array(
             'file' => $fileName,
+            'test_order' => !empty($order['TEST_ORDER']),
             'invoice_num' => isset($order['INVOICE_NUMBER']) ? $order['INVOICE_NUMBER'] : '',
             'invoice_date' => $orderDate,
             'client' => isset($order['CLIENT']) ? $order['CLIENT'] : '',

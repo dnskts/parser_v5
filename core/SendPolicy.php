@@ -194,6 +194,9 @@ class SendPolicy
         }
 
         $fileName = (string)$fileName;
+        if (strpos($fileName, 'test_') === 0) {
+            $fileName = substr($fileName, 5);
+        }
         $match = '';
         foreach ($folders as $folder) {
             $prefix = $folder . '_';

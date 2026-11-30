@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-11-30
-**Обновлено после:** интервал автообработки по умолчанию 60 с; в ZIP текущие настройки
+**Обновлено после:** кнопка «Тестовый запрос» на странице заказов; версия 1.8
 
 ---
 
@@ -855,6 +855,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-11-30	data.php: кнопка «Тестовый запрос» — попап (авиа/ЖД/EMD/отель и поставщик), JSON `test_{папка}_….json`, строка светло-розовая, отправка в 1С. Версия 1.8	core/TestOrder.php, api.php, data.php, assets/style.css, core/SendPolicy.php, core/DataTableHelpers.php, config/version.php
 2026-11-30	Интервал автообработки в settings.json по умолчанию 60 с. ZIP Setup: config/settings.json — слитые текущие настройки (SettingsStore::load), файл на сервере не переписывается. Версия 1.7	config/settings.json, core/SetupDataExport.php, config/version.php
 2026-11-30	Бронь без выписки не уходит в заказ; пустой бланк багажа склеивается с билетом; EMD с тем же номером, что у билета, — один продукт. Версия 1.6	parsers/MoyAgentParser.php, core/Processor.php, core/ApiSender.php, test.php, config/version.php
 2026-11-30	Неявный EMD получает купоны основного билета (1С: НаправлениеПерелета не объект при пустых COUPONS). Старые json добирают маршрут в prepareForApi. Версия 1.5	parsers/MoyAgentParser.php, core/ApiSender.php, config/version.php

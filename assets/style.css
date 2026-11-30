@@ -816,6 +816,11 @@ a.btn {
     background-color: #cffce5;
 }
 
+/* Тестовый заказ с кнопки «Тестовый запрос» */
+.data-table__row--test .data-table__td {
+    background-color: #fde8ef;
+}
+
 /* Подсветка строки при выделении */
 .data-table__row--selected {
     background-color: #d0e4f7 !important;

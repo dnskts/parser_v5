@@ -92,6 +92,7 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
                 </div>
                 <div class="panel__title-actions">
                     <div class="panel__toolbar panel__toolbar--inline">
+                        <button type="button" id="btnTestOrder" class="btn btn--outline">Тестовый запрос</button>
                         <div class="panel__toolbar-sort">
                             <span>Сортировка:</span>
                             <a href="#" id="sortIssueDate" class="panel__toolbar-sort-link">Дата выписки</a>
@@ -204,6 +205,35 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
         </section>
     </main>
 
+    <div id="testOrderModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);">
+        <div style="position:absolute;top:20%;left:50%;transform:translateX(-50%);width:min(420px,92vw);background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.3);padding:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <strong>Тестовый запрос</strong>
+                <button type="button" id="testOrderClose" class="btn btn--secondary" style="padding:2px 10px;">✕</button>
+            </div>
+            <p style="margin:0 0 12px;font-size:13px;color:#555;">Новый заказ на Тестова Теста Тестовича. Сумма до 1000 руб., сегментов от 1 до 3.</p>
+            <label style="display:block;margin-bottom:8px;font-size:13px;">Тип
+                <select id="testOrderType" style="display:block;width:100%;margin-top:4px;">
+                    <option value="air">Авиабилет</option>
+                    <option value="rail">ЖД-билет</option>
+                    <option value="emd">EMD</option>
+                    <option value="hotel">Отель</option>
+                </select>
+            </label>
+            <label style="display:block;margin-bottom:12px;font-size:13px;">Поставщик
+                <select id="testOrderSupplier" style="display:block;width:100%;margin-top:4px;">
+                    <?php foreach ($suppliers as $s): ?>
+                        <option value="<?php echo htmlspecialchars($s['folder']); ?>"><?php echo htmlspecialchars($s['name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <button type="button" id="testOrderSend" class="btn">Отправить</button>
+                <span id="testOrderStatus" style="font-size:13px;color:#666;"></span>
+            </div>
+        </div>
+    </div>
+
     <!-- Окно просмотра и правки payload, который уходит в 1С (json_api/) -->
     <div id="apiJsonModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);">
         <div style="position:absolute;top:5%;left:50%;transform:translateX(-50%);width:min(900px,92vw);max-height:90vh;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.3);">
@@ -283,7 +313,8 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
             var penaltyVal = parseFloat(row.penalty) || 0;
             var refundPc = (row.refund_penalty_client !== '' && row.refund_penalty_client !== undefined) ? parseFloat(row.refund_penalty_client) : NaN;
             var apiCell = renderApiStatusCell(row);
-            return '<tr class="data-table__row" data-json-file="' + esc(row.file) + '">' +
+            var testCls = row.test_order ? ' data-table__row--test' : '';
+            return '<tr class="data-table__row' + testCls + '" data-json-file="' + esc(row.file) + '">' +
                 '<td class="data-table__td" data-col-index="0" style="text-align:center"><button class="btn-resend" title="Отправить повторно в API 1С" data-file="' + esc(row.file) + '" onclick="resendJson(this.getAttribute(\'data-file\'), this)">🔄</button></td>' +
                 apiCell +
                 '<td class="data-table__td data-table__td--num" data-col-index="2">' + (index + 1) + '</td>' +
@@ -456,6 +487,61 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
             loadData(currentSupplier, 0, false);
         });
         updateSortLinks();
+
+        var testModal = document.getElementById('testOrderModal');
+        var testType = document.getElementById('testOrderType');
+        var testSupplier = document.getElementById('testOrderSupplier');
+        var testStatus = document.getElementById('testOrderStatus');
+        var testSend = document.getElementById('testOrderSend');
+        function defaultTestSupplier(kind) {
+            var prefer = kind === 'rail' ? 'smarttravel' : (kind === 'hotel' ? 'demo_hotel' : 'moyagent');
+            for (var i = 0; i < testSupplier.options.length; i++) {
+                if (testSupplier.options[i].value === prefer) {
+                    testSupplier.value = prefer;
+                    return;
+                }
+            }
+        }
+        document.getElementById('btnTestOrder').addEventListener('click', function() {
+            testStatus.textContent = '';
+            defaultTestSupplier(testType.value);
+            testModal.style.display = 'block';
+        });
+        testType.addEventListener('change', function() {
+            defaultTestSupplier(testType.value);
+        });
+        document.getElementById('testOrderClose').addEventListener('click', function() {
+            testModal.style.display = 'none';
+        });
+        testModal.addEventListener('click', function(e) {
+            if (e.target === testModal) testModal.style.display = 'none';
+        });
+        testSend.addEventListener('click', function() {
+            testSend.disabled = true;
+            testStatus.textContent = 'Отправка…';
+            fetch('api.php?action=test_order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ type: testType.value, supplier: testSupplier.value })
+            })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (!data || data.status !== 'ok') {
+                        testStatus.textContent = (data && data.message) ? data.message : 'Ошибка';
+                        return;
+                    }
+                    testStatus.textContent = data.message || 'Готово';
+                    var folder = data.supplier || testSupplier.value;
+                    loadedData[folder] = null;
+                    switchTab(folder);
+                })
+                .catch(function() {
+                    testStatus.textContent = 'Ошибка сети';
+                })
+                .then(function() {
+                    testSend.disabled = false;
+                });
+        });
 
         loadData(currentSupplier, 0, false);
 

@@ -331,6 +331,20 @@ class ApiSender
                 }
             }
 
+            if (isset($product['SEGMENTS']) && is_array($product['SEGMENTS'])) {
+                foreach ($product['SEGMENTS'] as $sIdx => $seg) {
+                    if (!is_array($seg)) {
+                        continue;
+                    }
+                    foreach (array('DEPARTURE_RAILWAY_STATION', 'ARRIVAL_RAILWAY_STATION') as $stationKey) {
+                        if (isset($seg[$stationKey])) {
+                            $data['PRODUCTS'][$pIdx]['SEGMENTS'][$sIdx][$stationKey] =
+                                $this->flattenRefToUid($seg[$stationKey]);
+                        }
+                    }
+                }
+            }
+
             // AGENT в 1С всегда null (определяется на стороне 1С); BOOKING_AGENT — {CODE, NAME}
             $data['PRODUCTS'][$pIdx]['AGENT'] = null;
             if (isset($product['BOOKING_AGENT']) && is_array($product['BOOKING_AGENT'])) {
