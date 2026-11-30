@@ -504,8 +504,29 @@ switch ($action) {
         $filesSlice = array_slice($allFiles, $offset, $limit);
         $rows = array();
         require_once BASE_DIR . '/core/DataTableHelpers.php';
+        require_once BASE_DIR . '/core/ApiSender.php';
+        // Карта последнего OK/ERROR/SKIP по имени JSON — для значка в таблице
+        $apiSenderForStatus = new ApiSender(
+            array(),
+            BASE_DIR . '/logs/api_send.log',
+            null
+        );
+        $apiStatusMap = $apiSenderForStatus->getLatestStatusByJsonFile();
         foreach ($filesSlice as $filePath) {
-            $rows = array_merge($rows, buildRowsFromJsonFile($filePath));
+            $fileRows = buildRowsFromJsonFile($filePath);
+            foreach ($fileRows as $frIdx => $fileRow) {
+                $jf = isset($fileRow['file']) ? $fileRow['file'] : '';
+                if ($jf !== '' && isset($apiStatusMap[$jf])) {
+                    $fileRows[$frIdx]['api_status'] = $apiStatusMap[$jf]['status'];
+                    $fileRows[$frIdx]['api_message'] = $apiStatusMap[$jf]['message'];
+                    $fileRows[$frIdx]['api_http_code'] = $apiStatusMap[$jf]['http_code'];
+                } else {
+                    $fileRows[$frIdx]['api_status'] = '';
+                    $fileRows[$frIdx]['api_message'] = '';
+                    $fileRows[$frIdx]['api_http_code'] = null;
+                }
+            }
+            $rows = array_merge($rows, $fileRows);
         }
         if ($sortBy === 'issue_date') {
             usort($rows, function ($a, $b) use ($sortDir) {

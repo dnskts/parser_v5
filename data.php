@@ -127,79 +127,80 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
                         <thead>
                             <tr>
                                 <th class="data-table__th" data-col-index="0" draggable="true" style="width:40px"></th>
-                                <th class="data-table__th" data-col-index="1" draggable="true">#</th>
-                                <th class="data-table__th" data-col-index="2" draggable="true">Файл</th>
-                                <th class="data-table__th" data-col-index="3" draggable="true">Номер заказа</th>
-                                <th class="data-table__th" data-col-index="4" draggable="true">Дата заказа</th>
-                                <th class="data-table__th" data-col-index="5" draggable="true">Клиент</th>
-                                <th class="data-table__th" data-col-index="6" draggable="true">Тип продукта</th>
-                                <th class="data-table__th" data-col-index="7" draggable="true">EMD услуга</th>
-                                <th class="data-table__th" data-col-index="8" draggable="true">Осн. билет</th>
-                                <th class="data-table__th" data-col-index="9" draggable="true">Номер билета</th>
-                                <th class="data-table__th" data-col-index="10" draggable="true">Дата выписки</th>
-                                <th class="data-table__th" data-col-index="11" draggable="true">Статус</th>
-                                <th class="data-table__th" data-col-index="12" draggable="true">Пассажир</th>
-                                <th class="data-table__th" data-col-index="13" draggable="true">Поставщик</th>
-                                <th class="data-table__th" data-col-index="14" draggable="true">Перевозчик</th>
-                                <th class="data-table__th" data-col-index="15" draggable="true">Маршрут</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="16" draggable="true">Сумма</th>
-                                <th class="data-table__th" data-col-index="17" draggable="true">Валюта</th>
-                                <th class="data-table__th" data-col-index="18" draggable="true">Исходный файл</th>
-                                <th class="data-table__th data-table__td--nowrap" data-col-index="19" draggable="true">Дата загрузки</th>
-                                <th class="data-table__th" data-col-index="20" draggable="true">UID заказа</th>
-                                <th class="data-table__th" data-col-index="21" draggable="true">UID продукта</th>
-                                <th class="data-table__th" data-col-index="22" draggable="true">Номер брони</th>
-                                <th class="data-table__th" data-col-index="23" draggable="true">Выпис. агент</th>
-                                <th class="data-table__th" data-col-index="24" draggable="true">Агент</th>
-                                <th class="data-table__th" data-col-index="25" draggable="true">Тип билета</th>
-                                <th class="data-table__th" data-col-index="26" draggable="true">Возраст</th>
-                                <th class="data-table__th data-table__td--nowrap" data-col-index="27" draggable="true">Дата рождения</th>
-                                <th class="data-table__th" data-col-index="28" draggable="true">Пол</th>
-                                <th class="data-table__th" data-col-index="29" draggable="true">Тип документа</th>
-                                <th class="data-table__th" data-col-index="30" draggable="true">Номер документа</th>
-                                <th class="data-table__th" data-col-index="31" draggable="true">Бланки</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="32" draggable="true">Штраф обмен</th>
-                                <th class="data-table__th" data-col-index="33" draggable="true">Рейсы</th>
-                                <th class="data-table__th" data-col-index="34" draggable="true">Fare Basis</th>
-                                <th class="data-table__th" data-col-index="35" draggable="true">Класс</th>
-                                <th class="data-table__th" data-col-index="36" draggable="true">Класс обслуж.</th>
-                                <th class="data-table__th" data-col-index="37" draggable="true">Класс перелёта</th>
-                                <th class="data-table__th" data-col-index="38" draggable="true">Тип перелёта</th>
-                                <th class="data-table__th" data-col-index="39" draggable="true">GDS ID</th>
-                                <th class="data-table__th" data-col-index="40" draggable="true">GDS</th>
-                                <th class="data-table__th data-table__td--nowrap" data-col-index="41" draggable="true">Дата вылета</th>
-                                <th class="data-table__th data-table__td--nowrap" data-col-index="42" draggable="true">Дата прилёта</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="43" draggable="true">Тариф (руб)</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="44" draggable="true">Таксы (руб)</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="45" draggable="true">НДС (руб)</th>
-                                <th class="data-table__th" data-col-index="46" draggable="true">Тип платежа</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="47" draggable="true">Оплата (руб)</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="48" draggable="true">Зачёт (руб)</th>
-                                <th class="data-table__th" data-col-index="49" draggable="true">Связ. билет</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="50" draggable="true">Комиссия ТКП</th>
-                                <th class="data-table__th" data-col-index="51" draggable="true">Ставка %</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="52" draggable="true">Серв. сбор</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="53" draggable="true">Сбор пост.</th>
-                                <th class="data-table__th data-table__td--nowrap" data-col-index="54" draggable="true">Дата возврата</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="55" draggable="true">Сумма возврата</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="56" draggable="true">Сбор РСТЛС</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="57" draggable="true">Сбор пост. возвр.</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="58" draggable="true">Штраф пост.</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="59" draggable="true">Штраф РСТЛС</th>
-                                <th class="data-table__th" data-col-index="60" draggable="true">Cont. e-mail</th>
-                                <th class="data-table__th" data-col-index="61" draggable="true">Cont. телефон</th>
-                                <th class="data-table__th" data-col-index="62" draggable="true">Cont. имя</th>
-                                <th class="data-table__th" data-col-index="63" draggable="true">Поставщик (код)</th>
-                                <th class="data-table__th" data-col-index="64" draggable="true">Перевозчики (сегм.)</th>
-                                <th class="data-table__th" data-col-index="65" draggable="true">Багаж</th>
-                                <th class="data-table__th data-table__th--right" data-col-index="66" draggable="true">Discount</th>
-                                <th class="data-table__th" data-col-index="67" draggable="true">Отчество</th>
-                                <th class="data-table__th" data-col-index="68" draggable="true">Страна док.</th>
-                                <th class="data-table__th" data-col-index="69" draggable="true">Срок действия док.</th>
+                                <th class="data-table__th" data-col-index="1" draggable="true" style="width:40px" title="Статус отправки в 1С">1С</th>
+                                <th class="data-table__th" data-col-index="2" draggable="true">#</th>
+                                <th class="data-table__th" data-col-index="3" draggable="true">Файл</th>
+                                <th class="data-table__th" data-col-index="4" draggable="true">Номер заказа</th>
+                                <th class="data-table__th" data-col-index="5" draggable="true">Дата заказа</th>
+                                <th class="data-table__th" data-col-index="6" draggable="true">Клиент</th>
+                                <th class="data-table__th" data-col-index="7" draggable="true">Тип продукта</th>
+                                <th class="data-table__th" data-col-index="8" draggable="true">EMD услуга</th>
+                                <th class="data-table__th" data-col-index="9" draggable="true">Осн. билет</th>
+                                <th class="data-table__th" data-col-index="10" draggable="true">Номер билета</th>
+                                <th class="data-table__th" data-col-index="11" draggable="true">Дата выписки</th>
+                                <th class="data-table__th" data-col-index="12" draggable="true">Статус</th>
+                                <th class="data-table__th" data-col-index="13" draggable="true">Пассажир</th>
+                                <th class="data-table__th" data-col-index="14" draggable="true">Поставщик</th>
+                                <th class="data-table__th" data-col-index="15" draggable="true">Перевозчик</th>
+                                <th class="data-table__th" data-col-index="16" draggable="true">Маршрут</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="17" draggable="true">Сумма</th>
+                                <th class="data-table__th" data-col-index="18" draggable="true">Валюта</th>
+                                <th class="data-table__th" data-col-index="19" draggable="true">Исходный файл</th>
+                                <th class="data-table__th data-table__td--nowrap" data-col-index="20" draggable="true">Дата загрузки</th>
+                                <th class="data-table__th" data-col-index="21" draggable="true">UID заказа</th>
+                                <th class="data-table__th" data-col-index="22" draggable="true">UID продукта</th>
+                                <th class="data-table__th" data-col-index="23" draggable="true">Номер брони</th>
+                                <th class="data-table__th" data-col-index="24" draggable="true">Выпис. агент</th>
+                                <th class="data-table__th" data-col-index="25" draggable="true">Агент</th>
+                                <th class="data-table__th" data-col-index="26" draggable="true">Тип билета</th>
+                                <th class="data-table__th" data-col-index="27" draggable="true">Возраст</th>
+                                <th class="data-table__th data-table__td--nowrap" data-col-index="28" draggable="true">Дата рождения</th>
+                                <th class="data-table__th" data-col-index="29" draggable="true">Пол</th>
+                                <th class="data-table__th" data-col-index="30" draggable="true">Тип документа</th>
+                                <th class="data-table__th" data-col-index="31" draggable="true">Номер документа</th>
+                                <th class="data-table__th" data-col-index="32" draggable="true">Бланки</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="33" draggable="true">Штраф обмен</th>
+                                <th class="data-table__th" data-col-index="34" draggable="true">Рейсы</th>
+                                <th class="data-table__th" data-col-index="35" draggable="true">Fare Basis</th>
+                                <th class="data-table__th" data-col-index="36" draggable="true">Класс</th>
+                                <th class="data-table__th" data-col-index="37" draggable="true">Класс обслуж.</th>
+                                <th class="data-table__th" data-col-index="38" draggable="true">Класс перелёта</th>
+                                <th class="data-table__th" data-col-index="39" draggable="true">Тип перелёта</th>
+                                <th class="data-table__th" data-col-index="40" draggable="true">GDS ID</th>
+                                <th class="data-table__th" data-col-index="41" draggable="true">GDS</th>
+                                <th class="data-table__th data-table__td--nowrap" data-col-index="42" draggable="true">Дата вылета</th>
+                                <th class="data-table__th data-table__td--nowrap" data-col-index="43" draggable="true">Дата прилёта</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="44" draggable="true">Тариф (руб)</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="45" draggable="true">Таксы (руб)</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="46" draggable="true">НДС (руб)</th>
+                                <th class="data-table__th" data-col-index="47" draggable="true">Тип платежа</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="48" draggable="true">Оплата (руб)</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="49" draggable="true">Зачёт (руб)</th>
+                                <th class="data-table__th" data-col-index="50" draggable="true">Связ. билет</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="51" draggable="true">Комиссия ТКП</th>
+                                <th class="data-table__th" data-col-index="52" draggable="true">Ставка %</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="53" draggable="true">Серв. сбор</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="54" draggable="true">Сбор пост.</th>
+                                <th class="data-table__th data-table__td--nowrap" data-col-index="55" draggable="true">Дата возврата</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="56" draggable="true">Сумма возврата</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="57" draggable="true">Сбор РСТЛС</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="58" draggable="true">Сбор пост. возвр.</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="59" draggable="true">Штраф пост.</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="60" draggable="true">Штраф РСТЛС</th>
+                                <th class="data-table__th" data-col-index="61" draggable="true">Cont. e-mail</th>
+                                <th class="data-table__th" data-col-index="62" draggable="true">Cont. телефон</th>
+                                <th class="data-table__th" data-col-index="63" draggable="true">Cont. имя</th>
+                                <th class="data-table__th" data-col-index="64" draggable="true">Поставщик (код)</th>
+                                <th class="data-table__th" data-col-index="65" draggable="true">Перевозчики (сегм.)</th>
+                                <th class="data-table__th" data-col-index="66" draggable="true">Багаж</th>
+                                <th class="data-table__th data-table__th--right" data-col-index="67" draggable="true">Discount</th>
+                                <th class="data-table__th" data-col-index="68" draggable="true">Отчество</th>
+                                <th class="data-table__th" data-col-index="69" draggable="true">Страна док.</th>
+                                <th class="data-table__th" data-col-index="70" draggable="true">Срок действия док.</th>
                             </tr>
                         </thead>
                         <tbody id="dataTableBody">
-                            <tr><td colspan="70" class="data-table__td data-table__td--empty">Загрузка...</td></tr>
+                            <tr><td colspan="71" class="data-table__td data-table__td--empty">Загрузка...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -259,6 +260,23 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
             if (lower === 'обмен') return 'data-status--exchange';
             return 'data-status--sale';
         }
+        /** Ячейка статуса отправки в 1С (колонка 1). */
+        function renderApiStatusCell(row) {
+            var st = (row.api_status || '').toUpperCase();
+            var msg = row.api_message || '';
+            if (row.api_http_code) {
+                msg = (msg ? msg + ' ' : '') + '(HTTP ' + row.api_http_code + ')';
+            }
+            var inner = '';
+            if (st === 'OK') {
+                inner = '<span class="data-api-ok" title="' + esc(msg || 'Успешно отправлено в 1С') + '">✓</span>';
+            } else if (st === 'ERROR') {
+                inner = '<span class="data-api-err" title="' + esc(msg || 'Ошибка отправки в 1С') + '">✗</span>';
+            } else if (st === 'SKIP') {
+                inner = '<span class="data-api-skip" title="' + esc(msg || 'Отправка отключена (Setup)') + '">–</span>';
+            }
+            return '<td class="data-table__td data-table__td--api" data-col-index="1" style="text-align:center">' + inner + '</td>';
+        }
         function numFmt(v) {
             if (v === undefined || v === null || v === '') return '';
             var n = parseFloat(v);
@@ -271,88 +289,90 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
             var productUidShort = row.product_uid ? row.product_uid.substring(0, 8) + '...' : '';
             var penaltyVal = parseFloat(row.penalty) || 0;
             var refundPc = (row.refund_penalty_client !== '' && row.refund_penalty_client !== undefined) ? parseFloat(row.refund_penalty_client) : NaN;
-            return '<tr class="data-table__row">' +
+            var apiCell = renderApiStatusCell(row);
+            return '<tr class="data-table__row" data-json-file="' + esc(row.file) + '">' +
                 '<td class="data-table__td" data-col-index="0" style="text-align:center"><button class="btn-resend" title="Отправить повторно в API 1С" data-file="' + esc(row.file) + '" onclick="resendJson(this.getAttribute(\'data-file\'), this)">🔄</button></td>' +
-                '<td class="data-table__td data-table__td--num" data-col-index="1">' + (index + 1) + '</td>' +
-                '<td class="data-table__td data-table__td--file" data-col-index="2"><span class="data-file-link" title="Показать JSON, который уходит в 1С" style="cursor:pointer;text-decoration:underline dotted;">' + esc(row.file) + '</span></td>' +
-                '<td class="data-table__td" data-col-index="3">' + esc(row.invoice_num) + '</td>' +
-                '<td class="data-table__td data-table__td--nowrap" data-col-index="4">' + esc(row.invoice_date) + '</td>' +
-                '<td class="data-table__td" data-col-index="5">' + esc(row.client) + '</td>' +
-                '<td class="data-table__td" data-col-index="6">' + esc(row.product_type) + '</td>' +
-                '<td class="data-table__td" data-col-index="7">' + esc(row.emd_name) + '</td>' +
-                '<td class="data-table__td" data-col-index="8">' + esc(row.related_ticket_emd) + '</td>' +
-                '<td class="data-table__td" data-col-index="9">' + esc(row.number) + '</td>' +
-                '<td class="data-table__td data-table__td--nowrap" data-col-index="10">' + esc(row.issue_date) + '</td>' +
-                '<td class="data-table__td" data-col-index="11"><span class="data-status ' + statusCls + '">' + esc(row.status) + '</span></td>' +
-                '<td class="data-table__td" data-col-index="12">' + esc(row.traveller) + '</td>' +
-                '<td class="data-table__td" data-col-index="13">' + esc(row.supplier) + '</td>' +
-                '<td class="data-table__td" data-col-index="14">' + esc(row.carrier) + '</td>' +
-                '<td class="data-table__td data-table__td--route" data-col-index="15">' + esc(row.route) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="16">' + numFmt(row.amount) + '</td>' +
-                '<td class="data-table__td" data-col-index="17">' + esc(row.currency) + '</td>' +
-                '<td class="data-table__td data-table__td--file" data-col-index="18">' + esc(row.source_xml) + '</td>' +
-                '<td class="data-table__td data-table__td--nowrap" data-col-index="19">' + esc(row.parsed_at) + '</td>' +
-                '<td class="data-table__td data-table__td--file" data-col-index="20" title="' + esc(row.order_uid) + '">' + esc(orderUidShort) + '</td>' +
-                '<td class="data-table__td data-table__td--file" data-col-index="21" title="' + esc(row.product_uid) + '">' + esc(productUidShort) + '</td>' +
-                '<td class="data-table__td" data-col-index="22">' + esc(row.reservation_num) + '</td>' +
-                '<td class="data-table__td" data-col-index="23">' + esc(row.booking_agent) + '</td>' +
-                '<td class="data-table__td" data-col-index="24">' + esc(row.agent) + '</td>' +
-                '<td class="data-table__td" data-col-index="25">' + esc(row.ticket_type) + '</td>' +
-                '<td class="data-table__td" data-col-index="26">' + esc(row.passenger_age) + '</td>' +
-                '<td class="data-table__td data-table__td--nowrap" data-col-index="27">' + esc(row.passenger_birth_date) + '</td>' +
-                '<td class="data-table__td" data-col-index="28">' + esc(row.passenger_gender) + '</td>' +
-                '<td class="data-table__td" data-col-index="29">' + esc(row.passenger_doc_type) + '</td>' +
-                '<td class="data-table__td" data-col-index="30">' + esc(row.passenger_doc_number) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="31">' + (row.conj_count !== '' ? esc(row.conj_count) : '') + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="32">' + (penaltyVal > 0 ? numFmt(row.penalty) : '') + '</td>' +
-                '<td class="data-table__td" data-col-index="33">' + esc(row.flight_numbers) + '</td>' +
-                '<td class="data-table__td" data-col-index="34">' + esc(row.fare_basis) + '</td>' +
-                '<td class="data-table__td" data-col-index="35">' + esc(row.classes) + '</td>' +
-                '<td class="data-table__td" data-col-index="36">' + esc(row.classes_name) + '</td>' +
-                '<td class="data-table__td" data-col-index="37">' + esc(row.type_id_name) + '</td>' +
-                '<td class="data-table__td" data-col-index="38">' + esc(row.flight_type) + '</td>' +
-                '<td class="data-table__td" data-col-index="39">' + esc(row.gds_id) + '</td>' +
-                '<td class="data-table__td" data-col-index="40">' + esc(row.gds_name) + '</td>' +
-                '<td class="data-table__td data-table__td--nowrap" data-col-index="41">' + esc(row.departure_date) + '</td>' +
-                '<td class="data-table__td data-table__td--nowrap" data-col-index="42">' + esc(row.arrival_date) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="43">' + (parseFloat(row.tariff_rub) > 0 ? numFmt(row.tariff_rub) : '') + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="44">' + (parseFloat(row.taxes_rub) > 0 ? numFmt(row.taxes_rub) : '') + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="45">' + (parseFloat(row.vat_total) > 0 ? numFmt(row.vat_total) : '') + '</td>' +
-                '<td class="data-table__td" data-col-index="46">' + esc(row.payment_types) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="47">' + numFmt(row.payment_amount) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="48">' + (parseFloat(row.ticket_amount) > 0 ? numFmt(row.ticket_amount) : '') + '</td>' +
-                '<td class="data-table__td" data-col-index="49">' + esc(row.related_ticket) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="50">' + (isNaN(parseFloat(row.commission_tkp)) ? '' : numFmt(row.commission_tkp)) + '</td>' +
-                '<td class="data-table__td" data-col-index="51">' + (row.commission_rate !== '' ? esc(row.commission_rate) + '%' : '') + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="52">' + (isNaN(parseFloat(row.service_fee)) ? '' : numFmt(row.service_fee)) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="53">' + (isNaN(parseFloat(row.supplier_fee)) ? '' : numFmt(row.supplier_fee)) + '</td>' +
-                '<td class="data-table__td data-table__td--nowrap" data-col-index="54">' + esc(row.refund_date) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="55">' + (isNaN(parseFloat(row.refund_amount)) ? '' : numFmt(row.refund_amount)) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="56">' + (isNaN(parseFloat(row.refund_fee_client)) ? '' : numFmt(row.refund_fee_client)) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="57">' + (isNaN(parseFloat(row.refund_fee_vendor)) ? '' : numFmt(row.refund_fee_vendor)) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="58">' + (isNaN(parseFloat(row.refund_penalty_vendor)) ? '' : numFmt(row.refund_penalty_vendor)) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="59">' + (isNaN(refundPc) ? '' : numFmt(row.refund_penalty_client)) + '</td>' +
-                '<td class="data-table__td" data-col-index="60">' + esc(row.cont_email) + '</td>' +
-                '<td class="data-table__td" data-col-index="61">' + esc(row.cont_phone) + '</td>' +
-                '<td class="data-table__td" data-col-index="62">' + esc(row.cont_name) + '</td>' +
-                '<td class="data-table__td" data-col-index="63">' + esc(row.supplier_code) + '</td>' +
-                '<td class="data-table__td" data-col-index="64">' + esc(row.seg_carriers) + '</td>' +
-                '<td class="data-table__td" data-col-index="65">' + esc(row.bag_allowance) + '</td>' +
-                '<td class="data-table__td data-table__td--right" data-col-index="66">' + numFmt(row.discount) + '</td>' +
-                '<td class="data-table__td" data-col-index="67">' + esc(row.passenger_middle_name) + '</td>' +
-                '<td class="data-table__td" data-col-index="68">' + esc(row.passenger_doc_country) + '</td>' +
-                '<td class="data-table__td" data-col-index="69">' + esc(row.passenger_doc_expire) + '</td>' +
+                apiCell +
+                '<td class="data-table__td data-table__td--num" data-col-index="2">' + (index + 1) + '</td>' +
+                '<td class="data-table__td data-table__td--file" data-col-index="3"><span class="data-file-link" title="Показать JSON, который уходит в 1С" style="cursor:pointer;text-decoration:underline dotted;">' + esc(row.file) + '</span></td>' +
+                '<td class="data-table__td" data-col-index="4">' + esc(row.invoice_num) + '</td>' +
+                '<td class="data-table__td data-table__td--nowrap" data-col-index="5">' + esc(row.invoice_date) + '</td>' +
+                '<td class="data-table__td" data-col-index="6">' + esc(row.client) + '</td>' +
+                '<td class="data-table__td" data-col-index="7">' + esc(row.product_type) + '</td>' +
+                '<td class="data-table__td" data-col-index="8">' + esc(row.emd_name) + '</td>' +
+                '<td class="data-table__td" data-col-index="9">' + esc(row.related_ticket_emd) + '</td>' +
+                '<td class="data-table__td" data-col-index="10">' + esc(row.number) + '</td>' +
+                '<td class="data-table__td data-table__td--nowrap" data-col-index="11">' + esc(row.issue_date) + '</td>' +
+                '<td class="data-table__td" data-col-index="12"><span class="data-status ' + statusCls + '">' + esc(row.status) + '</span></td>' +
+                '<td class="data-table__td" data-col-index="13">' + esc(row.traveller) + '</td>' +
+                '<td class="data-table__td" data-col-index="14">' + esc(row.supplier) + '</td>' +
+                '<td class="data-table__td" data-col-index="15">' + esc(row.carrier) + '</td>' +
+                '<td class="data-table__td data-table__td--route" data-col-index="16">' + esc(row.route) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="17">' + numFmt(row.amount) + '</td>' +
+                '<td class="data-table__td" data-col-index="18">' + esc(row.currency) + '</td>' +
+                '<td class="data-table__td data-table__td--file" data-col-index="19">' + esc(row.source_xml) + '</td>' +
+                '<td class="data-table__td data-table__td--nowrap" data-col-index="20">' + esc(row.parsed_at) + '</td>' +
+                '<td class="data-table__td data-table__td--file" data-col-index="21" title="' + esc(row.order_uid) + '">' + esc(orderUidShort) + '</td>' +
+                '<td class="data-table__td data-table__td--file" data-col-index="22" title="' + esc(row.product_uid) + '">' + esc(productUidShort) + '</td>' +
+                '<td class="data-table__td" data-col-index="23">' + esc(row.reservation_num) + '</td>' +
+                '<td class="data-table__td" data-col-index="24">' + esc(row.booking_agent) + '</td>' +
+                '<td class="data-table__td" data-col-index="25">' + esc(row.agent) + '</td>' +
+                '<td class="data-table__td" data-col-index="26">' + esc(row.ticket_type) + '</td>' +
+                '<td class="data-table__td" data-col-index="27">' + esc(row.passenger_age) + '</td>' +
+                '<td class="data-table__td data-table__td--nowrap" data-col-index="28">' + esc(row.passenger_birth_date) + '</td>' +
+                '<td class="data-table__td" data-col-index="29">' + esc(row.passenger_gender) + '</td>' +
+                '<td class="data-table__td" data-col-index="30">' + esc(row.passenger_doc_type) + '</td>' +
+                '<td class="data-table__td" data-col-index="31">' + esc(row.passenger_doc_number) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="32">' + (row.conj_count !== '' ? esc(row.conj_count) : '') + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="33">' + (penaltyVal > 0 ? numFmt(row.penalty) : '') + '</td>' +
+                '<td class="data-table__td" data-col-index="34">' + esc(row.flight_numbers) + '</td>' +
+                '<td class="data-table__td" data-col-index="35">' + esc(row.fare_basis) + '</td>' +
+                '<td class="data-table__td" data-col-index="36">' + esc(row.classes) + '</td>' +
+                '<td class="data-table__td" data-col-index="37">' + esc(row.classes_name) + '</td>' +
+                '<td class="data-table__td" data-col-index="38">' + esc(row.type_id_name) + '</td>' +
+                '<td class="data-table__td" data-col-index="39">' + esc(row.flight_type) + '</td>' +
+                '<td class="data-table__td" data-col-index="40">' + esc(row.gds_id) + '</td>' +
+                '<td class="data-table__td" data-col-index="41">' + esc(row.gds_name) + '</td>' +
+                '<td class="data-table__td data-table__td--nowrap" data-col-index="42">' + esc(row.departure_date) + '</td>' +
+                '<td class="data-table__td data-table__td--nowrap" data-col-index="43">' + esc(row.arrival_date) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="44">' + (parseFloat(row.tariff_rub) > 0 ? numFmt(row.tariff_rub) : '') + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="45">' + (parseFloat(row.taxes_rub) > 0 ? numFmt(row.taxes_rub) : '') + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="46">' + (parseFloat(row.vat_total) > 0 ? numFmt(row.vat_total) : '') + '</td>' +
+                '<td class="data-table__td" data-col-index="47">' + esc(row.payment_types) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="48">' + numFmt(row.payment_amount) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="49">' + (parseFloat(row.ticket_amount) > 0 ? numFmt(row.ticket_amount) : '') + '</td>' +
+                '<td class="data-table__td" data-col-index="50">' + esc(row.related_ticket) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="51">' + (isNaN(parseFloat(row.commission_tkp)) ? '' : numFmt(row.commission_tkp)) + '</td>' +
+                '<td class="data-table__td" data-col-index="52">' + (row.commission_rate !== '' ? esc(row.commission_rate) + '%' : '') + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="53">' + (isNaN(parseFloat(row.service_fee)) ? '' : numFmt(row.service_fee)) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="54">' + (isNaN(parseFloat(row.supplier_fee)) ? '' : numFmt(row.supplier_fee)) + '</td>' +
+                '<td class="data-table__td data-table__td--nowrap" data-col-index="55">' + esc(row.refund_date) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="56">' + (isNaN(parseFloat(row.refund_amount)) ? '' : numFmt(row.refund_amount)) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="57">' + (isNaN(parseFloat(row.refund_fee_client)) ? '' : numFmt(row.refund_fee_client)) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="58">' + (isNaN(parseFloat(row.refund_fee_vendor)) ? '' : numFmt(row.refund_fee_vendor)) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="59">' + (isNaN(parseFloat(row.refund_penalty_vendor)) ? '' : numFmt(row.refund_penalty_vendor)) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="60">' + (isNaN(refundPc) ? '' : numFmt(row.refund_penalty_client)) + '</td>' +
+                '<td class="data-table__td" data-col-index="61">' + esc(row.cont_email) + '</td>' +
+                '<td class="data-table__td" data-col-index="62">' + esc(row.cont_phone) + '</td>' +
+                '<td class="data-table__td" data-col-index="63">' + esc(row.cont_name) + '</td>' +
+                '<td class="data-table__td" data-col-index="64">' + esc(row.supplier_code) + '</td>' +
+                '<td class="data-table__td" data-col-index="65">' + esc(row.seg_carriers) + '</td>' +
+                '<td class="data-table__td" data-col-index="66">' + esc(row.bag_allowance) + '</td>' +
+                '<td class="data-table__td data-table__td--right" data-col-index="67">' + numFmt(row.discount) + '</td>' +
+                '<td class="data-table__td" data-col-index="68">' + esc(row.passenger_middle_name) + '</td>' +
+                '<td class="data-table__td" data-col-index="69">' + esc(row.passenger_doc_country) + '</td>' +
+                '<td class="data-table__td" data-col-index="70">' + esc(row.passenger_doc_expire) + '</td>' +
                 '</tr>';
         }
 
         function loadData(supplier, offset, append) {
             var url = 'api.php?action=data_rows&supplier=' + encodeURIComponent(supplier) + '&offset=' + offset + '&limit=' + PAGE_SIZE + '&sort=' + sortBy + '&dir=' + sortDir;
-            if (!append) tbody.innerHTML = '<tr><td colspan="70" class="data-table__td data-table__td--empty">Загрузка...</td></tr>';
+            if (!append) tbody.innerHTML = '<tr><td colspan="71" class="data-table__td data-table__td--empty">Загрузка...</td></tr>';
             fetch(url)
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
                     if (data.status !== 'ok' || !data.rows) {
-                        tbody.innerHTML = '<tr><td colspan="70" class="data-table__td data-table__td--empty">Ошибка загрузки</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="71" class="data-table__td data-table__td--empty">Ошибка загрузки</td></tr>';
                         panelCount.textContent = 'Ошибка';
                         btnLoadMore.style.display = 'none';
                         return;
@@ -368,7 +388,7 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
                     loadedData[supplier].has_more = data.has_more;
                     var rows = loadedData[supplier].rows;
                     if (rows.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="70" class="data-table__td data-table__td--empty">Нет записей</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="71" class="data-table__td data-table__td--empty">Нет записей</td></tr>';
                     } else {
                         var html = '';
                         for (var i = 0; i < rows.length; i++) html += renderRow(rows[i], i);
@@ -381,7 +401,7 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
                     }
                 })
                 .catch(function() {
-                    tbody.innerHTML = '<tr><td colspan="70" class="data-table__td data-table__td--empty">Ошибка сети</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="71" class="data-table__td data-table__td--empty">Ошибка сети</td></tr>';
                     panelCount.textContent = 'Ошибка';
                     btnLoadMore.style.display = 'none';
                 });
@@ -395,7 +415,7 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
             if (loadedData[folder]) {
                 var rows = loadedData[folder].rows;
                 if (rows.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="70" class="data-table__td data-table__td--empty">Нет записей</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="71" class="data-table__td data-table__td--empty">Нет записей</td></tr>';
                 } else {
                     var html = '';
                     for (var i = 0; i < rows.length; i++) html += renderRow(rows[i], i);
@@ -451,7 +471,7 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
             var rows = tbody.querySelectorAll('tr');
             var visible = 0;
             rows.forEach(function(tr) {
-                if (tr.querySelector('td[colspan="70"]')) return;
+                if (tr.querySelector('td[colspan="71"]')) return;
                 var text = tr.textContent.toLowerCase();
                 var show = !q || text.indexOf(q) !== -1;
                 tr.style.display = show ? '' : 'none';
@@ -474,6 +494,23 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
     })();
     </script>
     <script>
+function updateApiStatusIcon(fileName, ok, message) {
+    var rows = document.querySelectorAll('tr.data-table__row[data-json-file]');
+    for (var i = 0; i < rows.length; i++) {
+        if (rows[i].getAttribute('data-json-file') !== fileName) continue;
+        var cell = rows[i].querySelector('td[data-col-index="1"]');
+        if (!cell) continue;
+        var title = message || (ok ? 'Успешно отправлено в 1С' : 'Ошибка отправки в 1С');
+        // Экранирование через textContent
+        var span = document.createElement('span');
+        span.className = ok ? 'data-api-ok' : 'data-api-err';
+        span.title = title;
+        span.textContent = ok ? '✓' : '✗';
+        cell.innerHTML = '';
+        cell.appendChild(span);
+    }
+}
+
 function resendJson(fileName, btn) {
     if (!confirm('Отправить ' + fileName + ' повторно в API 1С?')) return;
     btn.disabled = true;
@@ -488,15 +525,18 @@ function resendJson(fileName, btn) {
         if (data.status === 'ok') {
             btn.textContent = '✅';
             btn.title = data.message;
+            updateApiStatusIcon(fileName, true, data.message);
         } else {
             btn.textContent = '❌';
             btn.title = data.message;
+            updateApiStatusIcon(fileName, false, data.message);
             alert('Ошибка: ' + data.message);
         }
     })
     .catch(function(err) {
         btn.textContent = '❌';
         btn.title = 'Ошибка сети';
+        updateApiStatusIcon(fileName, false, 'Ошибка сети: ' + err);
         alert('Ошибка сети: ' + err);
     })
     .finally(function() {

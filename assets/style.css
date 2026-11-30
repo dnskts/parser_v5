@@ -829,6 +829,23 @@ a.btn {
     width: 40px;
 }
 
+/* Статус отправки в 1С (колонка «1С») */
+.data-table__td--api {
+    width: 40px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+}
+.data-api-ok {
+    color: #2f855a;
+}
+.data-api-err {
+    color: #c53030;
+}
+.data-api-skip {
+    color: #a0aec0;
+}
+
 /* Имя файла — обрезаем длинные названия */
 .data-table__td--file {
     max-width: 220px;

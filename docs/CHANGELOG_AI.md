@@ -2,6 +2,23 @@
 
 ---
 
+## 2026-11-30 — Колонка статуса отправки в 1С на data.php
+
+**Запрос пользователя:** во втором столбце таблицы отмечать успешность передачи в 1С зелёной галочкой / красным крестиком.
+
+### Что сделано
+- **`core/ApiSender.php`** — `getLatestStatusByJsonFile()`: с конца `api_send.log` берётся первая финальная запись (OK/ERROR/SKIP) на каждый `json_file`; SEND пропускается; message обогащается через `enrichLogEntryMessage`.
+- **`api.php` (data_rows)** — один раз строится карта статусов и в строки добавляются `api_status`, `api_message`, `api_http_code` по `row.file`.
+- **`data.php`** — колонка «1С» (`data-col-index="1"`) после 🔄; индексы старых колонок сдвинуты 1…69 → 2…70; colspan 71; `renderApiStatusCell` / `updateApiStatusIcon` (после resend без перезагрузки).
+- **`assets/style.css`** — `.data-api-ok` / `.data-api-err` / `.data-api-skip`.
+- Сохранённый `data_column_order` уже игнорируется при несовпадении длины с числом колонок.
+
+### Изменённые файлы
+- `core/ApiSender.php`, `api.php`, `data.php`, `assets/style.css`
+- `docs/CURRENT_STAGE.md`, `docs/CHANGELOG_AI.md`, `docs/structure.md`
+
+---
+
 ## 2026-11-17 — WARNING API 1С с текстом ответа сервера
 
 **Запрос пользователя:** при WARNING вроде «Неожиданный HTTP-код: 400. Смотрите колонку Ответ сервера» сразу выводить ответ сервера в сообщении.

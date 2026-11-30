@@ -750,6 +750,49 @@ class ApiSender
     }
 
     /**
+     * Последний финальный статус отправки по каждому JSON-файлу.
+     *
+     * Читает api_send.log с конца; для каждого json_file запоминает первое
+     * встреченное OK / ERROR / SKIP (SEND пропускается как промежуточный).
+     * Нужен для значка ✓/✗ на data.php.
+     *
+     * @return array — json_file => array('status'=>..., 'message'=>..., 'http_code'=>...)
+     */
+    public function getLatestStatusByJsonFile()
+    {
+        $map = array();
+        if (!file_exists($this->logFile) || filesize($this->logFile) === 0) {
+            return $map;
+        }
+        $lines = file($this->logFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($lines === false || empty($lines)) {
+            return $map;
+        }
+        // С конца: первая финальная запись по файлу побеждает
+        for ($i = count($lines) - 1; $i >= 0; $i--) {
+            $entry = json_decode($lines[$i], true);
+            if (!is_array($entry)) {
+                continue;
+            }
+            $jsonFile = isset($entry['json_file']) ? (string)$entry['json_file'] : '';
+            if ($jsonFile === '' || isset($map[$jsonFile])) {
+                continue;
+            }
+            $status = isset($entry['status']) ? strtoupper((string)$entry['status']) : '';
+            if ($status !== 'OK' && $status !== 'ERROR' && $status !== 'SKIP') {
+                continue;
+            }
+            $entry = $this->enrichLogEntryMessage($entry);
+            $map[$jsonFile] = array(
+                'status'    => $status,
+                'message'   => isset($entry['message']) ? (string)$entry['message'] : '',
+                'http_code' => isset($entry['http_code']) ? $entry['http_code'] : null
+            );
+        }
+        return $map;
+    }
+
+    /**
      * Очищает файл лога отправок (остаётся пустой файл).
      */
     public function clearLog()

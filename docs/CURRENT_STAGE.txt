@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
-**Последнее обновление:** 2026-11-17
-**Обновлено после:** гибрид импорта справочников + три журнала на главной
+**Последнее обновление:** 2026-11-30
+**Обновлено после:** колонка статуса отправки в 1С на data.php
 
 ---
 
@@ -64,7 +64,7 @@ parser_v5/
 │   ├── countries.json        — страны (КодАльфа2/КодАльфа3); в enrich пока не используются
 │   └── currencies.json       — валюты (ISO)
 ├── core/
-│   ├── ApiSender.php         — HTTP POST в 1С, Basic Auth, prepareForApi (плоские UID), лог в api_send.log
+│   ├── ApiSender.php         — HTTP POST в 1С, Basic Auth, prepareForApi (плоские UID), лог в api_send.log, getLatestStatusByJsonFile()
 │   ├── Logger.php            — app.log (INFO/WARNING/ERROR/SUCCESS), ротация 5МБ→.old
 │   ├── ParserInterface.php   — контракт: getSupplierFolder(), getSupplierName(), parse()
 │   ├── ParserManager.php     — auto-discovery: сканирует parsers/.php, рефлексия
@@ -91,7 +91,7 @@ parser_v5/
 ├── logs/                     — app.log + api_send.log + sftp_sync.log + pull_sync.log + webhook.log
 ├── tests/fixtures/           — 7 XML + 1 JSON фикстура для MoyAgent и SmartTravel
 ├── index.php                 — панель управления (app.js, AJAX)
-├── data.php                  — таблица заказов: вкладки по парсерам, data_rows, «Загрузить ещё», 70 колонок; дата references.last_import
+├── data.php                  — таблица заказов: вкладки по парсерам, data_rows, «Загрузить ещё», 71 колонка (🔄 + 1С ✓/✗ + данные); дата references.last_import
 ├── api_logs.php              — логи API (HTML + AJAX к себе)
 ├── setup.php                  — страница настроек под паролем: загрузка справочников + галки отправки в 1С по поставщикам
 ├── api.php                   — AJAX API (…/setup_get/setup_save/setup_logs/setup_diagnostics/setup_export_data)
@@ -712,78 +712,47 @@ WARNING'ов по классам обслуживания в app.log больш�
 Настройки API (url, login, password, timeout, enabled)
 JS: assets/app.js
 9.2. data.php — Обработанные заказы
-Серверный рендеринг, 60 колонок
-Кнопка 🔄 для повторной отправки
-Resizable-столбцы (drag-resize)
+Клиентский рендер строк из api.php?action=data_rows, 71 колонка (индексы 0…70)
+Кнопка 🔄 для повторной отправки; после resend иконка статуса 1С обновляется без перезагрузки
+Колонка «1С» (data-col-index=1): ✓ зелёная (OK), ✗ красная (ERROR), – серая (SKIP), пусто если нет финальной записи; title = message/http_code из api_send.log
+Статус подтягивается в data_rows через ApiSender::getLatestStatusByJsonFile() (последний OK/ERROR/SKIP по json_file; SEND игнорируется)
+Resizable-столбцы (drag-resize); сохранённый data_column_order сбрасывается, если длина ≠ числу колонок
 Фильтр: поле поиска по всем колонкам (клиентская фильтрация)
 Сортировка: по дате выписки билета или дате загрузки (↑/↓)
 Выгрузка в XLSX: кнопка «Выгрузить в XLSX» — экспорт видимых строк (SheetJS CDN)
 formatRstlsDate() — "20251013121600" → "13.10.2025 12:16"
 formatAgent() — антидубль (V5): CODE===NAME → одно значение
 Даты вылета/прилёта: все сегменты через запятую (V5)
-70 колонок:
+71 колонка (фрагмент начала):
 
 #	Колонка	Источник
-1	🔄	UI
+0	🔄	UI (resend)
+1	1С	api_status из api_send.log
 2	#	счётчик
 3	Файл	имя JSON
 4	Номер заказа	INVOICE_NUMBER
 5	Дата заказа	INVOICE_DATA
 6	Клиент	CLIENT
 7	Тип продукта	PRODUCT_TYPE.NAME
-8	Номер билета	NUMBER
-9	Дата выписки	ISSUE_DATE
-10	Статус	STATUS
-11	Пассажир	TRAVELLER
-12	Поставщик	SUPPLIER
-13	Перевозчик	CARRIER
-14	Маршрут	COUPONS[].AIRPORTS
-15	Сумма	sum(PAYMENTS[].EQUIVALENT_AMOUNT)
-16	Валюта	CURRENCY
-17	Исходный файл	SOURCE_FILE
-18	Дата загрузки	PARSED_AT
-19	UID заказа	UID (8 символов)
-20	UID продукта	PRODUCT.UID (8 символов)
-21	Номер брони	RESERVATION_NUMBER
-22	Выпис. агент	BOOKING_AGENT (formatAgent)
-23	Агент	AGENT (formatAgent)
-24	Тип билета	TICKET_TYPE
-25	Возраст	PASSENGER_AGE
-26	Дата рождения	PASSENGER_BIRTH_DATE
-27	Пол	PASSENGER_GENDER
-28	Тип документа	PASSENGER_DOC_TYPE
-29	Номер документа	PASSENGER_DOC_NUMBER
-30	Бланки	CONJ_COUNT
-31	Штраф обмен	PENALTY
-32	Рейсы	COUPONS[].FLIGHT_NUMBER через запятую
-33	Fare Basis	COUPONS[].FARE_BASIS через запятую
-34	Класс	COUPONS[].CLASS через запятую
-35	Класс обслуж.	COUPONS[].CLASS_NAME
-36	Класс перелёта	COUPONS[].TYPE_ID_NAME
-37	Тип перелёта	FLIGHT_TYPE
-38	GDS ID	GDS_ID (reservation crs)
-39	GDS	GDS_NAME
-40	Дата вылета	все COUPONS[].DEPARTURE_DATETIME через запятую
-41	Дата прилёта	все COUPONS[].ARRIVAL_DATETIME через запятую
-42	Тариф (руб)	TAXES[] CODE=""
-43	Таксы (руб)	TAXES[] CODE≠""
-44	НДС (руб)	sum(TAXES[].VAT_AMOUNT)
-45	Тип платежа	PAYMENTS[].TYPE
-46	Оплата (руб)	PAYMENTS[] INVOICE
-47	Зачёт (руб)	PAYMENTS[] TICKET
-48	Связ. билет	PAYMENTS[].RELATED_TICKET_NUMBER
-49	Комиссия ТКП	COMMISSIONS[] VENDOR
-50	Ставка %	COMMISSIONS[] VENDOR.RATE
-51	Серв. сбор	COMMISSIONS[] CLIENT ~"сервисный сбор"
-52	Сбор пост.	COMMISSIONS[] CLIENT ~"сбор поставщика"
-53	Дата возврата	REFUND.DATA
-54	Сумма возврата	REFUND.EQUIVALENT_AMOUNT
-55	Сбор РСТЛС	REFUND.FEE_CLIENT
-56	Сбор пост. возвр.	REFUND.FEE_VENDOR
-57	Штраф пост.	REFUND.PENALTY_VENDOR
-58	Штраф РСТЛС	REFUND.PENALTY_CLIENT
-
-Доп. колонки (добавлены, выведены в конце таблицы): CONT_EMAIL, CONT_PHONE, CONT_NAME, SUPPLIER_CODE, SEG_CARRIERS, BAG_ALLOWANCE, DISCOUNT, PASSENGER_MIDDLE_NAME, PASSENGER_DOC_COUNTRY, PASSENGER_DOC_EXPIRE
+8	EMD услуга	EMD_NAME
+9	Осн. билет	RELATED_TICKET_NUMBER
+10	Номер билета	NUMBER
+11	Дата выписки	ISSUE_DATE
+12	Статус	STATUS
+13	Пассажир	TRAVELLER
+14	Поставщик	SUPPLIER
+15	Перевозчик	CARRIER
+16	Маршрут	COUPONS[].AIRPORTS
+17	Сумма	sum(PAYMENTS[].EQUIVALENT_AMOUNT)
+18	Валюта	CURRENCY
+19	Исходный файл	SOURCE_FILE
+20	Дата загрузки	PARSED_AT
+21	UID заказа	UID (8 символов)
+22	UID продукта	PRODUCT.UID (8 символов)
+23	Номер брони	RESERVATION_NUMBER
+24	Выпис. агент	BOOKING_AGENT (formatAgent)
+25	Агент	AGENT (formatAgent)
+26…70	остальные поля продукта/платежей/возврата/контактов	см. thead в data.php (индексы сдвинуты +1 после вставки колонки «1С»)
 9.3. api_logs.php — Логи API
 Двухрежимная: HTML-страница + AJAX к самой себе
 Читает logs/api_send.log (JSON Lines)
@@ -858,8 +827,9 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ✅ Парсер «Мой агент» V5 — конъюнкции, маппинг полей
 ✅ Демо-парсер отелей (шаблон)
 ✅ Отправка в API 1С (HTTP POST, Basic Auth)
-✅ Веб-интерфейс (панель, таблица 60 колонок, логи API, тесты)
+✅ Веб-интерфейс (панель, таблица 71 колонка, логи API, тесты)
 ✅ Повторная отправка (кнопка 🔄), очистка JSON (кнопка «Очистить таблицу»)
+✅ Колонка «1С» в data.php: ✓/✗/– по последнему статусу из api_send.log; обновление после resend
 ✅ Окно «JSON для 1С» в data.php: просмотр, правка и отправка payload из json_api/ (клик по имени файла)
 ✅ Resizable-столбцы в data.php
 ✅ Автотесты (test.php, 8 фикстур, 247 assertions — MoyAgent + SmartTravel)
@@ -880,6 +850,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-11-30	data.php: колонка «1С» (второй столбец) — ✓/✗/– по последнему OK/ERROR/SKIP из api_send.log; data_rows мержит api_status; после resend иконка обновляется	core/ApiSender.php, api.php, data.php, assets/style.css
 2026-11-17	WARNING/ERROR API 1С: в сообщение сразу вставляется тело ответа сервера (до 500 символов), без отсылки к колонке «Ответ сервера»	core/ApiSender.php
 2026-11-17	Setup: гибрид загрузки справочников (.txt с диска или из import/); index: три независимых журнала (файлы / запуски / служебные), Logger::getChannelLinesChunk; убран баннер «Начата обработка»	setup.php, api.php, index.php, assets/app.js, assets/style.css, core/Logger.php, core/Processor.php
 2026-11-16	Чистка: убраны debug-записи Processor→debug-edd969.log; bugs/ в .gitignore; logs/.gitkeep; версия 1.2	core/Processor.php, .gitignore, logs/.gitkeep, config/version.php
