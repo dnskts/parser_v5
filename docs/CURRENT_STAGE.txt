@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-11-30
-**Обновлено после:** у неявного EMD купоны основного билета (направление перелёта в 1С)
+**Обновлено после:** брони без выписки не уходят в 1С; EMD с номером билета — один продукт
 
 ---
 
@@ -420,7 +420,10 @@ EMD из явной таксы (без emd_ticket_doc)
 
 Алгоритм (buildImplicitEmdProduct):
 - такса EMD вычитается из суммы авиабилета и убирается из его TAXES (остальные таксы, например `ALL` у PC, остаются на билете);
-- EMD уходит отдельным продуктом: `PRODUCT_TYPE` = EMD/000000001 (тот же код, что у авиабилета; `prepareForApi` поднимает старые json с 000000002), `NUMBER` = `{номер билета}-emd`, `RELATED_TICKET_NUMBER` = чистый номер билета, `EMD_NAME` = «EMD», `PAYMENTS.INVOICE` и такса EMD = сумма таксы, `COUPONS` = купоны основного билета (пустое направление 1С читает как не-объект и отвечает 400), `COMMISSIONS` пустые, `CONJ_COUNT` = 0, `PENALTY` = 0;
+- Если у EMD нет своего номера или он совпадает с номером билета (после normalizeTicketNumber), отдельный продукт не создаётся: сумма и `EMD_NAME` остаются на билете. В таблице одна строка, в 1С один продукт. Старые json с парой «билет + {билет}-emd» схлопывает `prepareForApi()` при отправке.
+- Если номер бланка EMD другой, он по-прежнему отдельный продукт: `PRODUCT_TYPE` = EMD/000000001, свои `NUMBER` и сумма, `COUPONS` билета (чтобы 1С собрала направление).
+- `air_ticket_prod` без `air_ticket_doc` операции TKT — бронь, в заказ не входит. Файл без единой выписки не пишется в json и не уходит в 1С, XML переносится в Processed.
+- Пустой `air_seg` без аэропортов не считается сегментом: нулевой бланк с номером ±1…9 склеивается с билетом и не становится неоплаченным билетом.
 - `UID` = `productUID(папка, normalizeTicketNumber(билет) . '-emd')` — от нормализованного номера, иначе один и тот же EMD получил бы разные UID в файлах с кодом АК и без;
 - при возврате EMD возвращается своим продуктом с тем же UID: `REFUND.AMOUNT` = такса EMD возвратного `air_ticket_prod`, штраф остаётся на билете;
 - `ApiSender::stripTicketPrefix()` сохраняет суффикс `-emd`, поэтому у 13-значных номеров (PC) билет и EMD уходят в 1С в одном формате: `2263660885` и `2263660885-emd`.
@@ -852,6 +855,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-11-30	Бронь без выписки не уходит в заказ; пустой бланк багажа склеивается с билетом; EMD с тем же номером, что у билета, — один продукт. Версия 1.6	parsers/MoyAgentParser.php, core/Processor.php, core/ApiSender.php, test.php, config/version.php
 2026-11-30	Неявный EMD получает купоны основного билета (1С: НаправлениеПерелета не объект при пустых COUPONS). Старые json добирают маршрут в prepareForApi. Версия 1.5	parsers/MoyAgentParser.php, core/ApiSender.php, config/version.php
 2026-11-30	EMD: PRODUCT_TYPE.CODE 000000001 как у авиа; prepareForApi правит уже сохранённые json (был 000000002, 1С искала SEGMENTS). Версия 1.4	parsers/MoyAgentParser.php, core/ApiSender.php, config/version.php
 2026-11-30	Галки Setup / last_run / порядок колонок → settings.local.json (SettingsStore); git pull больше не сбрасывает; версия 1.3	core/SettingsStore.php, api.php, process.php, Processor, setup/data/webhook/…, .gitignore, config/version.php

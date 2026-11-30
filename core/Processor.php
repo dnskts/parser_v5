@@ -190,6 +190,15 @@ class Processor
                     $t1 = microtime(true);
                     $this->logger->info("Время парсинга {$fileName}: " . round($t1 - $t0, 2) . " с");
 
+                    if ($orderData === null) {
+                        $this->logger->info("Файл {$fileName} без выписки — в 1С не отправляется");
+                        $this->moveFile(
+                            $xmlFile,
+                            $supplierDir . DIRECTORY_SEPARATOR . 'Processed' . DIRECTORY_SEPARATOR . $fileName
+                        );
+                        continue;
+                    }
+
                     // Один ORDER (есть UID) или массив ORDER-ов (PULL-режим SmartTravel)
                     if (isset($orderData['UID'])) {
                         $ordersList = array($orderData);
@@ -310,6 +319,15 @@ class Processor
         try {
             $this->logger->info("Обработка файла (single): {$fileName}");
             $orderData = $parser->parse($filePath);
+
+            if ($orderData === null) {
+                $this->logger->info("Файл {$fileName} без выписки — в 1С не отправляется");
+                $this->moveFile(
+                    $filePath,
+                    $supplierDir . DIRECTORY_SEPARATOR . 'Processed' . DIRECTORY_SEPARATOR . $fileName
+                );
+                return $result;
+            }
 
             if (isset($orderData['UID'])) {
                 $ordersList = array($orderData);

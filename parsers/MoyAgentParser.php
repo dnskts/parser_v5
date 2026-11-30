@@ -171,21 +171,15 @@ class MoyAgentParser implements ParserInterface
             $refFare = (float)(string)$refAirTicket['fare'];
             $refTaxes = (float)(string)$refAirTicket['taxes'];
 
-            // Явная такса EMD возвращается отдельным продуктом: из сумм билета
-            // она вычитается, штраф остаётся на билете
+            // Явная такса EMD без своего бланка — тот же номер, что у билета.
+            // Отдельный продукт не создаём: сумма остаётся на возврате.
             $emdOrig = $this->sumEmdTaxes($origAirTicket);
             $emdRef = $this->sumEmdTaxes($refAirTicket);
-            $splitEmd = $emdOrig > 0
+            $sameNumberEmd = $emdOrig > 0
                 && $ticketNumber !== ''
                 && !$this->groupHasEmdDoc($relatedProdIds, $emdDocsMap)
                 && $emdOrig <= $origTaxes + 0.01
                 && $emdRef <= $refTaxes + 0.01;
-            if ($splitEmd) {
-                $emdSplit = $this->splitEmdTaxLines($taxes);
-                $taxes = $emdSplit['rest'];
-                $origTaxes = $origTaxes - $emdOrig;
-                $refTaxes = $refTaxes - $emdRef;
-            }
 
             $origTotal = $origFare + $origTaxes;
             $refundAmount = $refFare + $refTaxes - $penalty;
@@ -241,6 +235,7 @@ class MoyAgentParser implements ParserInterface
                 'CURRENCY' => $currency,
                 'PAYMENTS' => $payments,
                 'COMMISSIONS' => $commissions,
+                'EMD_NAME' => $sameNumberEmd ? self::IMPLICIT_EMD_NAME : '',
                 'REFUND' => array(
                     'DATA' => $refundDate,
                     'AMOUNT' => $refundAmount,
@@ -252,30 +247,6 @@ class MoyAgentParser implements ParserInterface
                 )
             );
 
-            if ($splitEmd) {
-                $products[] = $this->buildImplicitEmdProduct(array(
-                    'ticket_number' => $ticketNumber,
-                    'emd_sum' => $emdOrig,
-                    'status' => 'возврат',
-                    'issue_date' => $issueDate,
-                    'reservation_number' => $reservationNumber,
-                    'booking_agent' => $bookingAgentName,
-                    'agent' => $issuingAgentName,
-                    'passenger_age' => $passengerAge,
-                    'passenger_doc_info' => $passengerDocInfo,
-                    'carrier' => (string)$origAirTicket['validating_carrier'],
-                    'supplier_code' => $supplierCode,
-                    'seg_carriers' => $segmentMeta['seg_carriers'],
-                    'flight_type_raw' => $flightTypeRaw,
-                    'gds_id' => $gdsId,
-                    'traveller' => $traveller,
-                    'currency' => $currency,
-                    'invoice_amount' => $emdOrig,
-                    'coupons' => $coupons,
-                    'refund' => array('date' => $refundDate, 'amount' => $emdRef)
-                ));
-            }
-
             // EMD при возврате
             $emdRefundProducts = $this->buildEmdRefundProducts(
                 $origProdId, $refundDate, $ticketNumber, $emdDocsMap,
@@ -283,7 +254,7 @@ class MoyAgentParser implements ParserInterface
                 $mainReservation, $origAirTicket, $currency, $orderId
             );
             foreach ($emdRefundProducts as $ep) {
-                $products[] = $ep;
+                $this->appendOrFoldEmd($products, $ep);
             }
 
         }
@@ -313,7 +284,12 @@ class MoyAgentParser implements ParserInterface
                     }
 
                     $travelDoc = isset($travelDocsMap[$prodId]) ? $travelDocsMap[$prodId] : null;
-                    $tktNumber = $travelDoc ? $travelDoc['tkt_number'] : null;
+                    $tktOper = $travelDoc ? strtoupper(trim($travelDoc['tkt_oper'])) : '';
+                    // Без бланка выписки это бронь: в 1С её не отправляем
+                    if ($tktOper !== 'TKT') {
+                        continue;
+                    }
+                    $tktNumber = $travelDoc['tkt_number'];
 
                     $groupKey = ($tktNumber !== null && $tktNumber !== '')
                         ? $tktNumber
@@ -388,18 +364,14 @@ class MoyAgentParser implements ParserInterface
                 $fare = (float)(string)$airTicket['fare'];
                 $taxesAmount = (float)(string)$airTicket['taxes'];
 
-                // Явная такса EMD (без emd_ticket_doc) уходит отдельным продуктом:
-                // на билете остаются тариф и остальные таксы
+                // Явная такса EMD без своего бланка — тот же номер, что у билета.
+                // Сумма остаётся на билете, отдельный продукт не создаём.
                 $emdSplit = $this->splitEmdTaxLines($taxes);
                 $emdSum = $emdSplit['emd_sum'];
-                $splitEmd = $emdSum > 0
+                $sameNumberEmd = $emdSum > 0
                     && $ticketNumber !== ''
                     && !$this->groupHasEmdDoc($prodIds, $emdDocsMap)
                     && $emdSum <= $taxesAmount + 0.01;
-                if ($splitEmd) {
-                    $taxes = $emdSplit['rest'];
-                    $taxesAmount = $taxesAmount - $emdSum;
-                }
 
                 $totalAmount = $fare + $taxesAmount;
 
@@ -448,30 +420,9 @@ class MoyAgentParser implements ParserInterface
                     'TAXES' => $taxes,
                     'CURRENCY' => $currency,
                     'PAYMENTS' => $payments,
-                    'COMMISSIONS' => $this->buildCommissions($airTicket)
+                    'COMMISSIONS' => $this->buildCommissions($airTicket),
+                    'EMD_NAME' => $sameNumberEmd ? self::IMPLICIT_EMD_NAME : ''
                 );
-
-                if ($splitEmd) {
-                    $products[] = $this->buildImplicitEmdProduct(array(
-                        'ticket_number' => $ticketNumber,
-                        'emd_sum' => $emdSum,
-                        'status' => 'продажа',
-                        'issue_date' => $issueDate,
-                        'reservation_number' => $reservationNumber,
-                        'booking_agent' => $bookingAgentName,
-                        'agent' => $issuingAgentName,
-                        'passenger_age' => $passengerAge,
-                        'passenger_doc_info' => $passengerDocInfo,
-                        'carrier' => (string)$airTicket['validating_carrier'],
-                        'supplier_code' => $supplierCode,
-                        'seg_carriers' => $segmentMeta['seg_carriers'],
-                        'flight_type_raw' => $flightTypeRaw,
-                        'gds_id' => $gdsId,
-                        'traveller' => $traveller,
-                        'currency' => $currency,
-                        'coupons' => $coupons
-                    ));
-                }
             }
 
             // EMD при продаже
@@ -480,12 +431,13 @@ class MoyAgentParser implements ParserInterface
                 $passengersMap, $mainReservation, $currency, $orderId
             );
             foreach ($emdSaleProducts as $ep) {
-                $products[] = $ep;
+                $this->appendOrFoldEmd($products, $ep);
             }
         }
 
         if (empty($products)) {
-            throw new Exception("В файле не найдено ни одного продукта");
+            // Файл целиком бронь: выписки нет, заказ не создаём
+            return null;
         }
 
         // ШАГ 5: Итоговый ORDER
@@ -1038,6 +990,68 @@ class MoyAgentParser implements ParserInterface
     }
 
     /**
+     * Пустой air_seg (нет аэропортов) — не сегмент маршрута.
+     * Так в выгрузке приходит бланк багажа, уже включённого в билет.
+     */
+    private function segmentHasAirports($seg)
+    {
+        return trim((string)$seg['departure_airport']) !== ''
+            && trim((string)$seg['arrival_airport']) !== '';
+    }
+
+    /**
+     * Номера совпадают после отрезания кода авиакомпании.
+     */
+    private function ticketNumbersMatch($left, $right)
+    {
+        $a = Utils::normalizeTicketNumber($left);
+        $b = Utils::normalizeTicketNumber($right);
+        return $a !== '' && $a === $b;
+    }
+
+    /**
+     * EMD с тем же номером, что у билета, дописывается на билет.
+     * Другой номер остаётся отдельным продуктом.
+     */
+    private function appendOrFoldEmd(&$products, $emdProduct)
+    {
+        $related = isset($emdProduct['RELATED_TICKET_NUMBER']) ? $emdProduct['RELATED_TICKET_NUMBER'] : '';
+        $number = isset($emdProduct['NUMBER']) ? $emdProduct['NUMBER'] : '';
+        if (!$this->ticketNumbersMatch($number, $related)) {
+            $products[] = $emdProduct;
+            return;
+        }
+
+        foreach ($products as $idx => $product) {
+            $name = isset($product['PRODUCT_TYPE']['NAME']) ? $product['PRODUCT_TYPE']['NAME'] : '';
+            if ($name === 'EMD') {
+                continue;
+            }
+            $ticketNumber = isset($product['NUMBER']) ? $product['NUMBER'] : '';
+            if (!$this->ticketNumbersMatch($ticketNumber, $related)) {
+                continue;
+            }
+            if (!empty($emdProduct['EMD_NAME'])) {
+                $products[$idx]['EMD_NAME'] = $emdProduct['EMD_NAME'];
+            }
+            $add = isset($emdProduct['PAYMENTS'][0]['AMOUNT'])
+                ? (float)$emdProduct['PAYMENTS'][0]['AMOUNT']
+                : 0;
+            if ($add != 0 && isset($products[$idx]['PAYMENTS'][0]['AMOUNT'])) {
+                $products[$idx]['PAYMENTS'][0]['AMOUNT'] += $add;
+                $products[$idx]['PAYMENTS'][0]['EQUIVALENT_AMOUNT'] += $add;
+            }
+            if (isset($emdProduct['REFUND']['AMOUNT'], $products[$idx]['REFUND']['AMOUNT'])) {
+                $products[$idx]['REFUND']['AMOUNT'] += (float)$emdProduct['REFUND']['AMOUNT'];
+                $products[$idx]['REFUND']['EQUIVALENT_AMOUNT'] += (float)$emdProduct['REFUND']['EQUIVALENT_AMOUNT'];
+            }
+            return;
+        }
+
+        $products[] = $emdProduct;
+    }
+
+    /**
      * EMD-продукт из явной таксы: номер синтетический ({билет}-emd),
      * сумма — только такса EMD, остальные поля копируются с основного билета.
      *
@@ -1190,7 +1204,13 @@ class MoyAgentParser implements ParserInterface
                     $at = $product->air_ticket_prod;
                     $pid = (string)$at['prod_id'];
                     $sc = 0;
-                    if (isset($at->air_seg)) { foreach ($at->air_seg as $s) { $sc++; } }
+                    if (isset($at->air_seg)) {
+                        foreach ($at->air_seg as $s) {
+                            if ($this->segmentHasAirports($s)) {
+                                $sc++;
+                            }
+                        }
+                    }
                     $airTickets[$pid] = array('prod_id'=>$pid,'fare'=>(float)(string)$at['fare'],
                         'taxes'=>(float)(string)$at['taxes'],'psg_type'=>(string)$at['psg_type'],'seg_count'=>$sc);
                 }
@@ -1345,6 +1365,9 @@ class MoyAgentParser implements ParserInterface
             $at = $airTicketsByProdId[$pid];
             if (isset($at->air_seg)) {
                 foreach ($at->air_seg as $s) {
+                    if (!$this->segmentHasAirports($s)) {
+                        continue;
+                    }
                     $k = (string)$s['flight_number'].'|'.(string)$s['departure_airport'].'|'.(string)$s['arrival_airport'].'|'.(string)$s['departure_datetime'];
                     if (isset($seen[$k])) { continue; } $seen[$k] = true;
                     $classRaw = (string)$s['class'];

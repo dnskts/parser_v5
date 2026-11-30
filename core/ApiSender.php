@@ -276,6 +276,10 @@ class ApiSender
             return $data;
         }
 
+        // Старые json/: билет и EMD с одним номером (в том числе {билет}-emd)
+        // уходят одним продуктом. Разные номера не склеиваются.
+        $data['PRODUCTS'] = $this->mergeSameNumberEmd($data['PRODUCTS']);
+
         foreach ($data['PRODUCTS'] as $pIdx => $product) {
             // 1С ждёт номер билета без трёхзначного кода авиакомпании
             if (isset($product['NUMBER'])) {
@@ -408,6 +412,77 @@ class ApiSender
         }
 
         return $data;
+    }
+
+    /**
+     * Склеивает EMD с билетом того же номера. Суффикс «-emd» — наш старый
+     * синтетический номер той же выписки, его тоже считаем совпадением.
+     *
+     * @param array $products
+     * @return array
+     */
+    private function mergeSameNumberEmd($products)
+    {
+        $drop = array();
+        foreach ($products as $idx => $product) {
+            if (!is_array($product)) {
+                continue;
+            }
+            $name = isset($product['PRODUCT_TYPE']['NAME']) ? (string)$product['PRODUCT_TYPE']['NAME'] : '';
+            if ($name !== 'EMD') {
+                continue;
+            }
+            $raw = isset($product['NUMBER']) ? (string)$this->stripTicketPrefix($product['NUMBER']) : '';
+            $related = isset($product['RELATED_TICKET_NUMBER'])
+                ? (string)$this->stripTicketPrefix($product['RELATED_TICKET_NUMBER'])
+                : '';
+            $synthetic = (strlen($raw) > 4 && substr($raw, -4) === '-emd');
+            $base = $synthetic ? substr($raw, 0, -4) : $raw;
+            $same = $base !== '' && ($synthetic || $base === $related);
+            if (!$same) {
+                continue;
+            }
+
+            $ticketIdx = null;
+            foreach ($products as $tIdx => $ticket) {
+                if ($tIdx === $idx || !is_array($ticket) || isset($drop[$tIdx])) {
+                    continue;
+                }
+                $ticketName = isset($ticket['PRODUCT_TYPE']['NAME']) ? (string)$ticket['PRODUCT_TYPE']['NAME'] : '';
+                if ($ticketName === 'EMD') {
+                    continue;
+                }
+                $ticketNumber = isset($ticket['NUMBER']) ? (string)$this->stripTicketPrefix($ticket['NUMBER']) : '';
+                if ($ticketNumber === $base || ($related !== '' && $ticketNumber === $related)) {
+                    $ticketIdx = $tIdx;
+                    break;
+                }
+            }
+            if ($ticketIdx === null) {
+                continue;
+            }
+
+            if (!empty($product['EMD_NAME'])) {
+                $products[$ticketIdx]['EMD_NAME'] = $product['EMD_NAME'];
+            }
+            $add = isset($product['PAYMENTS'][0]['AMOUNT']) ? (float)$product['PAYMENTS'][0]['AMOUNT'] : 0;
+            if ($add != 0 && isset($products[$ticketIdx]['PAYMENTS'][0]['AMOUNT'])) {
+                $products[$ticketIdx]['PAYMENTS'][0]['AMOUNT'] += $add;
+                $products[$ticketIdx]['PAYMENTS'][0]['EQUIVALENT_AMOUNT'] += $add;
+            }
+            $drop[$idx] = true;
+        }
+
+        if (empty($drop)) {
+            return $products;
+        }
+        $kept = array();
+        foreach ($products as $idx => $product) {
+            if (!isset($drop[$idx])) {
+                $kept[] = $product;
+            }
+        }
+        return $kept;
     }
 
     /**
