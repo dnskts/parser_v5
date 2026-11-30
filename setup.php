@@ -26,17 +26,9 @@ if (!is_string($appVersion) || $appVersion === '') {
 }
 
 // Читаем настройки, чтобы взять пароль и дату импорта справочников
+require_once __DIR__ . '/core/SettingsStore.php';
 $configFile = __DIR__ . '/config/settings.json';
-$settings = array();
-if (file_exists($configFile) && is_readable($configFile)) {
-    $settingsJson = file_get_contents($configFile);
-    if ($settingsJson !== false) {
-        $decoded = json_decode($settingsJson, true);
-        if (is_array($decoded)) {
-            $settings = $decoded;
-        }
-    }
-}
+$settings = SettingsStore::load($configFile);
 
 $setupConfig = (isset($settings['setup']) && is_array($settings['setup']))
     ? $settings['setup']
@@ -612,7 +604,7 @@ $isAuthorized = !empty($_SESSION['setup_auth']);
                 });
         }
 
-        /** Сохраняет галки в config/settings.json. */
+        /** Сохраняет галки в config/settings.local.json. */
         function saveSetup() {
             btnSave.disabled = true;
             setStatus('running', 'Сохранение...');

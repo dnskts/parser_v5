@@ -107,6 +107,9 @@ class SetupDataExport
         if (is_file($this->baseDir . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'settings.json')) {
             $list[] = 'config/settings.json';
         }
+        if (is_file($this->baseDir . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'settings.local.json')) {
+            $list[] = 'config/settings.local.json';
+        }
         if (is_file($this->baseDir . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'sftp_last_run.txt')) {
             $list[] = 'config/sftp_last_run.txt';
         }

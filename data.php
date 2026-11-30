@@ -15,19 +15,12 @@ $suppliers = array();
 $settings = array();
 $refsLastImportLabel = 'Справочники: не загружались';
 
-// Читаем настройки из config/settings.json (tab_order и др.)
+// Читаем настройки (settings.json + settings.local.json)
+require_once __DIR__ . '/core/SettingsStore.php';
 $configFile = __DIR__ . '/config/settings.json';
-if (file_exists($configFile) && is_readable($configFile)) {
-    $settingsJson = file_get_contents($configFile);
-    if ($settingsJson !== false) {
-        $decoded = json_decode($settingsJson, true);
-        if (is_array($decoded)) {
-            $settings = $decoded;
-            if (!empty($decoded['references']['last_import'])) {
-                $refsLastImportLabel = 'Справочники: ' . $decoded['references']['last_import'];
-            }
-        }
-    }
+$settings = SettingsStore::load($configFile);
+if (!empty($settings['references']['last_import'])) {
+    $refsLastImportLabel = 'Справочники: ' . $settings['references']['last_import'];
 }
 require_once __DIR__ . '/core/Logger.php';
 require_once __DIR__ . '/core/ParserManager.php';

@@ -25,10 +25,11 @@ define('BASE_DIR', __DIR__);
 
 // Подключаем класс синхронизации
 require_once BASE_DIR . '/core/Utils.php';
+require_once BASE_DIR . '/core/SettingsStore.php';
 require_once BASE_DIR . '/core/SftpSync.php';
 
 // -------------------------------------------------------
-// Чтение настроек из config/settings.json
+// Чтение настроек из config/settings.json (+ local overlay)
 // -------------------------------------------------------
 
 $configFile = BASE_DIR . '/config/settings.json';
@@ -40,7 +41,7 @@ if (!file_exists($configFile)) {
     logAndExit($msg, $logFile);
 }
 
-$allSettings = json_decode(file_get_contents($configFile), true);
+$allSettings = SettingsStore::load($configFile);
 if (!is_array($allSettings) || !isset($allSettings['sftp'])) {
     $msg = 'Секция "sftp" не найдена в settings.json';
     logAndExit($msg, $logFile);

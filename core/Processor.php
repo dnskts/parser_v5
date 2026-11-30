@@ -25,6 +25,7 @@ require_once __DIR__ . '/Logger.php';
 require_once __DIR__ . '/ParserManager.php';
 require_once __DIR__ . '/ApiSender.php';
 require_once __DIR__ . '/Utils.php';
+require_once __DIR__ . '/SettingsStore.php';
 require_once __DIR__ . '/ReferenceManager.php';
 require_once __DIR__ . '/SendPolicy.php';
 
@@ -480,47 +481,22 @@ class Processor
      */
     private function updateLastRunTime()
     {
-        $settings = $this->loadSettings();
-        $settings['last_run'] = time();
-        $this->saveSettings($settings);
+        SettingsStore::saveLocalPatch($this->configFile, array(
+            'last_run' => time()
+        ));
     }
 
     /**
-     * Читает настройки из JSON-файла конфигурации.
-     * 
+     * Читает настройки: settings.json + settings.local.json.
+     *
      * @return array — массив настроек
      */
     private function loadSettings()
     {
-        if (!file_exists($this->configFile)) {
+        $settings = SettingsStore::load($this->configFile);
+        if (empty($settings)) {
             return array('interval' => 60, 'last_run' => 0);
         }
-
-        $content = file_get_contents($this->configFile);
-        $settings = json_decode($content, true);
-
-        if (!is_array($settings)) {
-            return array('interval' => 60, 'last_run' => 0);
-        }
-
         return $settings;
-    }
-
-    /**
-     * Сохраняет настройки в JSON-файл конфигурации.
-     * 
-     * @param array $settings — массив настроек
-     */
-    private function saveSettings($settings)
-    {
-        $dir = dirname($this->configFile);
-        Utils::ensureDirectory($dir);
-
-        file_put_contents(
-            $this->configFile,
-            json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-            LOCK_EX
-        );
-        Utils::ensureOwnership($this->configFile);
     }
 }

@@ -38,6 +38,7 @@ if (!defined('BASE_DIR')) {
 
 // Подключаем необходимые компоненты системы
 require_once BASE_DIR . '/core/Utils.php';
+require_once BASE_DIR . '/core/SettingsStore.php';
 require_once BASE_DIR . '/core/Logger.php';
 require_once BASE_DIR . '/core/ParserManager.php';
 require_once BASE_DIR . '/core/Processor.php';
@@ -64,7 +65,7 @@ function runSftpSync($force = false)
         return array_merge($default, array('skipped' => true));
     }
 
-    $allSettings = json_decode(file_get_contents($configFile), true);
+    $allSettings = SettingsStore::load($configFile);
     if (!is_array($allSettings) || !isset($allSettings['sftp'])) {
         return array_merge($default, array('skipped' => true));
     }
@@ -122,7 +123,7 @@ function runPullSync($force = false)
         return array_merge($default, array('skipped' => true));
     }
 
-    $allSettings = json_decode(file_get_contents($configFile), true);
+    $allSettings = SettingsStore::load($configFile);
     if (!is_array($allSettings) || !isset($allSettings['smarttravel'])) {
         return array_merge($default, array('skipped' => true));
     }
@@ -157,13 +158,14 @@ function runPullSync($force = false)
     $sync = new PullSync($stConfig, $logFile, $localPath);
     $result = $sync->sync();
 
-    // Обновляем last_run в settings.json
-    $allSettings['smarttravel']['pull']['last_run'] = (string)time();
-    file_put_contents($configFile,
-        json_encode($allSettings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-        LOCK_EX
-    );
-    Utils::ensureOwnership($configFile);
+    // last_run PULL — в settings.local.json (не затирается git pull)
+    SettingsStore::saveLocalPatch($configFile, array(
+        'smarttravel' => array(
+            'pull' => array(
+                'last_run' => (string)time()
+            )
+        )
+    ));
 
     return array(
         'downloaded' => $result['downloaded'],
@@ -186,7 +188,7 @@ function syncReferences()
         return array();
     }
 
-    $allSettings = json_decode(file_get_contents($configFile), true);
+    $allSettings = SettingsStore::load($configFile);
     if (!is_array($allSettings) || !isset($allSettings['references'])) {
         return array();
     }

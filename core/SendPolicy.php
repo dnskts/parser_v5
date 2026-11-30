@@ -7,7 +7,7 @@
  * Для каждого поставщика можно включать и выключать отправку
  * отдельных типов услуг: продажи, возвраты, обмены.
  * Настройки задаются на странице setup.php и хранятся в
- * config/settings.json:
+ * config/settings.local.json (overlay поверх settings.json):
  *
  *   "setup": {
  *       "suppliers": {

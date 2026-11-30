@@ -78,15 +78,10 @@ if (empty($supplier)) {
     exit;
 }
 
-// Загружаем настройки
+// Загружаем настройки (settings.json + settings.local.json)
+require_once BASE_DIR . '/core/SettingsStore.php';
 $configFile = BASE_DIR . '/config/settings.json';
-$settings = array();
-if (file_exists($configFile)) {
-    $settings = json_decode(file_get_contents($configFile), true);
-    if (!is_array($settings)) {
-        $settings = array();
-    }
-}
+$settings = SettingsStore::load($configFile);
 
 // Проверяем Basic Auth (если включено для данного поставщика)
 $supplierSettings = isset($settings[$supplier]) ? $settings[$supplier] : array();

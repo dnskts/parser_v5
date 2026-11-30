@@ -66,3 +66,7 @@ bugs/
 
 # Timestamp SFTP (пишется при каждой синхронизации)
 config/sftp_last_run.txt
+
+# Серверные runtime-настройки (галки Setup, last_run, порядок колонок…)
+# Не в git — иначе git pull затирает галки отправки в 1С
+config/settings.local.json

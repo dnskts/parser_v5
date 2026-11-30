@@ -38,6 +38,7 @@ define('BASE_DIR', __DIR__);
 // Подключаем модуль обработки (он содержит функцию runProcessing)
 require_once BASE_DIR . '/process.php';
 require_once BASE_DIR . '/core/Logger.php';
+require_once BASE_DIR . '/core/SettingsStore.php';
 
 // Устанавливаем заголовки для JSON-ответа
 header('Content-Type: application/json; charset=utf-8');
@@ -136,15 +137,10 @@ switch ($action) {
      */
     case 'settings':
         if ($method === 'GET') {
-            // Читаем текущие настройки из файла
-            $settings = array('interval' => 60, 'last_run' => 0);
-            if (file_exists($configFile)) {
-                $content = file_get_contents($configFile);
-                $decoded = json_decode($content, true);
-                if (is_array($decoded)) {
-                    $settings = array_merge($settings, $decoded);
-                }
-            }
+            $settings = array_merge(
+                array('interval' => 60, 'last_run' => 0),
+                SettingsStore::load($configFile)
+            );
             echo json_encode(array(
                 'status'   => 'ok',
                 'settings' => $settings
@@ -163,37 +159,35 @@ switch ($action) {
                 break;
             }
 
-            // Читаем текущие настройки
-            $settings = array('interval' => 60, 'last_run' => 0);
-            if (file_exists($configFile)) {
-                $content = file_get_contents($configFile);
-                $decoded = json_decode($content, true);
-                if (is_array($decoded)) {
-                    $settings = array_merge($settings, $decoded);
-                }
-            }
+            $settings = array_merge(
+                array('interval' => 60, 'last_run' => 0),
+                SettingsStore::load($configFile)
+            );
+
+            $localPatch = array();
 
             // Обновляем интервал, если он передан
             if (isset($input['interval'])) {
                 $interval = (int)$input['interval'];
                 // Минимальный интервал — 10 секунд, максимальный — 86400 (сутки)
                 $settings['interval'] = max(10, min(86400, $interval));
+                $localPatch['interval'] = $settings['interval'];
             }
 
             // Порядок колонок таблицы data.php (только визуал, JSON не меняется)
             if (isset($input['data_column_order']) && is_array($input['data_column_order'])) {
                 $settings['data_column_order'] = array_values($input['data_column_order']);
+                $localPatch['data_column_order'] = $settings['data_column_order'];
             }
 
-            // Сохраняем настройки в файл
-            $configDir = dirname($configFile);
-            Utils::ensureDirectory($configDir);
-            file_put_contents(
-                $configFile,
-                json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE),
-                LOCK_EX
-            );
-            Utils::ensureOwnership($configFile);
+            if (!empty($localPatch) && !SettingsStore::saveLocalPatch($configFile, $localPatch)) {
+                http_response_code(500);
+                echo json_encode(array(
+                    'status' => 'error',
+                    'message' => 'Не удалось записать config/settings.local.json'
+                ), JSON_UNESCAPED_UNICODE);
+                break;
+            }
 
             $logger->info("Настройки обновлены: интервал = {$settings['interval']} сек.");
 
@@ -319,7 +313,7 @@ switch ($action) {
 
         require_once BASE_DIR . '/core/ApiSender.php';
         require_once BASE_DIR . '/core/SendPolicy.php';
-        $resendSettings = json_decode(file_get_contents($configFile), true);
+        $resendSettings = SettingsStore::load($configFile);
         $apiConfig = isset($resendSettings['api']) ? $resendSettings['api'] : array();
         $apiSender = new ApiSender($apiConfig, BASE_DIR . '/logs/api_send.log', BASE_DIR . '/json_api');
 
@@ -400,7 +394,7 @@ switch ($action) {
         }
 
         require_once BASE_DIR . '/core/ApiSender.php';
-        $apiJsonSettings = json_decode(file_get_contents($configFile), true);
+        $apiJsonSettings = SettingsStore::load($configFile);
         $apiConfig = isset($apiJsonSettings['api']) ? $apiJsonSettings['api'] : array();
         $apiSender = new ApiSender($apiConfig, BASE_DIR . '/logs/api_send.log', BASE_DIR . '/json_api');
         $apiSender->writeApiPayload($orderData, $jsonFile);
@@ -569,7 +563,7 @@ switch ($action) {
         }
 
         require_once BASE_DIR . '/core/ReferenceManager.php';
-        $refSettingsAll = json_decode(file_get_contents($configFile), true);
+        $refSettingsAll = SettingsStore::load($configFile);
         $refConfig = isset($refSettingsAll['references']) ? $refSettingsAll['references'] : array();
         $refManager = new ReferenceManager(BASE_DIR . '/references', $logger, $refConfig);
         $syncResult = $refManager->syncAll();
@@ -587,7 +581,7 @@ switch ($action) {
      * Читает файлы выгрузки из references/import/ и нормализует их
      * в references/*.json. Принимает только POST-запросы.
      * После успешного импорта удаляет *.txt из import/ и пишет
-     * references.last_import в settings.json.
+     * references.last_import в settings.local.json.
      */
     case 'import_references':
         if ($method !== 'POST') {
@@ -734,21 +728,10 @@ switch ($action) {
             $cleaned = $importer->cleanupImportFiles();
 
             $lastImport = date('Y-m-d H:i:s');
-            if (file_exists($configFile) && is_readable($configFile)) {
-                $settingsData = json_decode(file_get_contents($configFile), true);
-                if (!is_array($settingsData)) {
-                    $settingsData = array();
-                }
-                if (!isset($settingsData['references']) || !is_array($settingsData['references'])) {
-                    $settingsData['references'] = array();
-                }
-                $settingsData['references']['last_import'] = $lastImport;
-                $encoded = json_encode($settingsData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-                if ($encoded !== false && file_put_contents($configFile, $encoded, LOCK_EX) !== false) {
-                    Utils::ensureOwnership($configFile);
-                } else {
-                    $logger->warning('API: import_references — не удалось записать references.last_import');
-                }
+            if (!SettingsStore::saveLocalPatch($configFile, array(
+                'references' => array('last_import' => $lastImport)
+            ))) {
+                $logger->warning('API: import_references — не удалось записать references.last_import');
             }
         }
 
@@ -784,7 +767,7 @@ switch ($action) {
      * НАСТРОЙКИ ОТПРАВКИ В 1С ПО ПОСТАВЩИКАМ (страница setup.php)
      *
      * setup_get  (GET)  — список зарегистрированных парсеров и их галки
-     * setup_save (POST) — сохранение галок в settings.json и ответ со свежим списком
+     * setup_save (POST) — сохранение галок в settings.local.json и ответ со свежим списком
      *
      * Доступно только при активной сессии setup.php (вход по паролю).
      */
@@ -805,13 +788,7 @@ switch ($action) {
         require_once BASE_DIR . '/core/ParserManager.php';
         require_once BASE_DIR . '/core/SendPolicy.php';
 
-        $setupSettings = array();
-        if (file_exists($configFile) && is_readable($configFile)) {
-            $setupSettings = json_decode(file_get_contents($configFile), true);
-            if (!is_array($setupSettings)) {
-                $setupSettings = array();
-            }
-        }
+        $setupSettings = SettingsStore::load($configFile);
 
         // Список поставщиков берём у менеджера парсеров: новый парсер
         // появляется в настройках сам, руками ничего добавлять не нужно
@@ -872,23 +849,18 @@ switch ($action) {
             // Папки отключённых парсеров не теряем — перекрываем только актуальные
             $setupSettings['setup']['suppliers'] = array_merge($existingSuppliers, $normalizedSuppliers);
 
-            $setupEncoded = json_encode(
-                $setupSettings,
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-            );
-            if ($setupEncoded === false
-                || file_put_contents($configFile, $setupEncoded, LOCK_EX) === false
-            ) {
-                $logger->error('API: setup_save — не удалось записать settings.json');
+            // Галки — в settings.local.json, чтобы git pull не сбрасывал их
+            if (!SettingsStore::saveLocalPatch($configFile, array(
+                'setup' => array('suppliers' => $setupSettings['setup']['suppliers'])
+            ))) {
+                $logger->error('API: setup_save — не удалось записать settings.local.json');
                 http_response_code(500);
                 echo json_encode(array(
                     'status' => 'error',
-                    'message' => 'Не удалось записать config/settings.json'
+                    'message' => 'Не удалось записать config/settings.local.json'
                 ), JSON_UNESCAPED_UNICODE);
                 break;
             }
-
-            Utils::ensureOwnership($configFile);
 
             if (empty($setupChanges)) {
                 $logger->info('Setup: настройки отправки сохранены, изменений нет');
@@ -1004,13 +976,7 @@ switch ($action) {
             break;
         }
 
-        $diagSettings = array();
-        if (file_exists($configFile) && is_readable($configFile)) {
-            $diagSettings = json_decode(file_get_contents($configFile), true);
-            if (!is_array($diagSettings)) {
-                $diagSettings = array();
-            }
-        }
+        $diagSettings = SettingsStore::load($configFile);
 
         require_once BASE_DIR . '/core/SetupDiagnostics.php';
         $diag = new SetupDiagnostics(BASE_DIR);

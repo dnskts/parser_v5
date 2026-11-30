@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/core/ApiSender.php';
+require_once __DIR__ . '/core/SettingsStore.php';
 
 $appVersion = include __DIR__ . '/config/version.php';
 if (!is_string($appVersion) || $appVersion === '') {
@@ -12,12 +13,7 @@ if (!is_string($appVersion) || $appVersion === '') {
 }
 
 $configFile = __DIR__ . '/config/settings.json';
-$settings = array();
-if (file_exists($configFile)) {
-    $content = file_get_contents($configFile);
-    $settings = json_decode($content, true);
-    if (!is_array($settings)) $settings = array();
-}
+$settings = SettingsStore::load($configFile);
 $apiConfig = isset($settings['api']) ? $settings['api'] : array();
 $apiLogFile = __DIR__ . '/logs/api_send.log';
 $apiSender = new ApiSender($apiConfig, $apiLogFile);
