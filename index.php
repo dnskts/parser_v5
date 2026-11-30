@@ -3,6 +3,12 @@ $appVersion = include __DIR__ . '/config/version.php';
 if (!is_string($appVersion) || $appVersion === '') {
     $appVersion = '?';
 }
+
+require_once __DIR__ . '/core/SettingsStore.php';
+$settings = SettingsStore::load(__DIR__ . '/config/settings.json');
+$refsLastImportLabel = !empty($settings['references']['last_import'])
+    ? 'Справочники от ' . $settings['references']['last_import']
+    : 'Справочники: не загружались';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -79,9 +85,13 @@ if (!is_string($appVersion) || $appVersion === '') {
                     </div>
                 </div>
 
-                <!-- Настройки: отдельная страница Setup, прижата к правому краю -->
+                <!-- Дата импорта справочников + Setup, прижаты к правому краю -->
                 <div class="control-group control-group--right">
                     <div class="control-group__buttons">
+                        <span class="panel__refs-import"
+                              title="Дата последнего импорта справочников (Setup → Загрузить справочники)"><?php
+                            echo htmlspecialchars($refsLastImportLabel);
+                        ?></span>
                         <a href="setup.php" class="btn btn--outline btn--icon"
                            title="Setup — загрузка справочников и отправка в 1С по поставщикам">
                             ⚙

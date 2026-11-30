@@ -213,9 +213,18 @@ body {
     gap: 4px;
 }
 
-/* Прижимает группу к правому краю строки (кнопка Setup) */
+/* Прижимает группу к правому краю строки (дата справочников + Setup) */
 .control-group--right {
     margin-left: auto;
+}
+
+.panel__refs-import {
+    align-self: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: #888;
+    white-space: nowrap;
+    margin-right: 4px;
 }
 
 .control-group__label {
