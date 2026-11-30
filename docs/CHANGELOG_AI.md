@@ -2,6 +2,42 @@
 
 ---
 
+## 2026-11-30 — EMD: код типа как у авиабилета
+
+**Запрос пользователя:** заказы с EMD 1С отклоняет с «Поле объекта не обнаружено (SEGMENTS)». У EMD в 1С тот же код типа, что у авиа.
+
+### Что сделано
+- **`parsers/MoyAgentParser.php`** — у всех EMD-продуктов `PRODUCT_TYPE.CODE` = `000000001` (было `000000002`). Имя остаётся `EMD`, купоны билета не трогаются.
+- **`core/ApiSender.php` `prepareForApi()`** — если `PRODUCT_TYPE.NAME === 'EMD'`, в payload код принудительно `000000001`. Уже сохранённые `json/` уходят правильно по 🔄 без повторного разбора XML.
+- Версия **1.4**.
+
+### Изменённые файлы
+- `parsers/MoyAgentParser.php`, `core/ApiSender.php`, `config/version.php`, `README.md`, docs
+
+---
+
+## 2026-11-30 — settings.local.json: галки Setup не сбрасываются при git pull
+
+**Запрос пользователя:** при выкладке с git сбрасываются галки Setup (продажи/возвраты/обмены).
+
+### Что сделано
+- **`core/SettingsStore.php`** — `load()` = deep-merge(`settings.json`, `settings.local.json`); `saveLocalPatch()`; при первом load без local — миграция runtime-ключей из base.
+- Runtime в local: `setup.suppliers`, `last_run`, `interval`, `data_column_order`, `tab_order`, `references.last_import`, `smarttravel.pull.last_run`.
+- Все чтение/запись настроек переведены на SettingsStore (`api.php`, `process.php`, `Processor`, `setup.php`, `data.php`, `webhook.php`, `sftp_sync.php`, `api_logs.php`).
+- **`.gitignore`**: `config/settings.local.json`.
+- ZIP Setup включает `settings.local.json`, если есть.
+- Версия **1.3** (`config/version.php`, README).
+
+### После выкладки на сервер
+Один раз открыть Setup и сохранить галки (или дождаться первого `load` — миграция скопирует текущие значения из `settings.json` в local, если local ещё нет). Дальше `git pull` не затирает галки.
+
+### Изменённые файлы
+- `core/SettingsStore.php` (новый), `core/Processor.php`, `core/SendPolicy.php`, `core/SetupDataExport.php`
+- `api.php`, `process.php`, `setup.php`, `data.php`, `webhook.php`, `sftp_sync.php`, `api_logs.php`
+- `.gitignore`, `config/version.php`, `README.md`, docs
+
+---
+
 ## 2026-11-30 — Колонка статуса отправки в 1С на data.php
 
 **Запрос пользователя:** во втором столбце таблицы отмечать успешность передачи в 1С зелёной галочкой / красным крестиком.

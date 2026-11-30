@@ -7,7 +7,7 @@
  * Обработка XML от "Мой агент": авиабилеты + EMD.
  *
  * Конъюнкции (CONJ) — только для авиабилетов, НЕ для EMD.
- * EMD — отдельные продукты в PRODUCTS[], тип "EMD" (код 000000002).
+ * EMD — отдельные продукты в PRODUCTS[], тип "EMD" (код 000000001, как у авиабилета).
  * Связь с основным билетом через RELATED_TICKET_NUMBER.
  * При возврате основного билета EMD возвращаются автоматически,
  * если у них нет собственного REF-документа.
@@ -747,7 +747,7 @@ class MoyAgentParser implements ParserInterface
 
             $products[] = array(
                 'UID' => Utils::productUID($this->getSupplierFolder(), $emdDoc['tkt_number']),
-                'PRODUCT_TYPE' => array('NAME' => 'EMD', 'CODE' => '000000002'),
+                'PRODUCT_TYPE' => array('NAME' => 'EMD', 'CODE' => '000000001'),
                 'NUMBER' => $emdDoc['tkt_number'],
                 'ISSUE_DATE' => $this->formatDateTime($emdDoc['tkt_date']),
                 'RESERVATION_NUMBER' => $reservationNumber,
@@ -923,7 +923,7 @@ class MoyAgentParser implements ParserInterface
 
             $products[] = array(
                 'UID'=>Utils::productUID($this->getSupplierFolder(), $emdTktNum),
-                'PRODUCT_TYPE'=>array('NAME'=>'EMD','CODE'=>'000000002'),
+                'PRODUCT_TYPE'=>array('NAME'=>'EMD','CODE'=>'000000001'),
                 'NUMBER'=>$emdTktNum,
                 'ISSUE_DATE'=>$this->formatDateTime($emdDoc['tkt_date']),
                 'RESERVATION_NUMBER'=>$resNum,
@@ -1061,7 +1061,7 @@ class MoyAgentParser implements ParserInterface
 
         $product = array(
             'UID' => Utils::productUID($this->getSupplierFolder(), $uidKey),
-            'PRODUCT_TYPE' => array('NAME' => 'EMD', 'CODE' => '000000002'),
+            'PRODUCT_TYPE' => array('NAME' => 'EMD', 'CODE' => '000000001'),
             'NUMBER' => $ticketNumber . self::IMPLICIT_EMD_SUFFIX,
             'ISSUE_DATE' => $context['issue_date'],
             'RESERVATION_NUMBER' => $context['reservation_number'],

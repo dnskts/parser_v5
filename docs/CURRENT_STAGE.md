@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-11-30
-**Обновлено после:** колонка статуса отправки в 1С на data.php
+**Обновлено после:** код типа EMD 000000001 (как у авиа); версия 1.4
 
 ---
 
@@ -50,7 +50,8 @@
 parser_v5/
 ├── docs/                     — контекст для людей и AI: CURRENT_STAGE, CHANGELOG_AI, structure, SisPrompt (.md + зеркала .txt)
 ├── config/
-│   ├── settings.json         — интервал, last_run, api, sftp, references, setup (пароль + галки отправки), tab_order, data_column_order (все настройки)
+│   ├── settings.json         — в git: api/sftp/пароли, дефолты setup; runtime (галки, last_run, interval, колонки) → settings.local.json
+│   ├── settings.local.json   — НЕ в git: setup.suppliers, last_run, interval, data_column_order, tab_order, last_import (SettingsStore)
 │   └── sftp_last_run.txt     — timestamp последней SFTP-синхронизации
 ├── references/               — справочники для подстановки UID (заполняются импортом из 1С, вручную или через API 1С)
 │   ├── import/               — выгрузки 1С «как есть» (кладутся вручную раз в месяц, в .gitignore)
@@ -64,6 +65,7 @@ parser_v5/
 │   ├── countries.json        — страны (КодАльфа2/КодАльфа3); в enrich пока не используются
 │   └── currencies.json       — валюты (ISO)
 ├── core/
+│   ├── SettingsStore.php     — load/merge settings.json + settings.local.json; saveLocalPatch; миграция runtime при первом load
 │   ├── ApiSender.php         — HTTP POST в 1С, Basic Auth, prepareForApi (плоские UID), лог в api_send.log, getLatestStatusByJsonFile()
 │   ├── Logger.php            — app.log (INFO/WARNING/ERROR/SUCCESS), ротация 5МБ→.old
 │   ├── ParserInterface.php   — контракт: getSupplierFolder(), getSupplierName(), parse()
@@ -418,7 +420,7 @@ EMD из явной таксы (без emd_ticket_doc)
 
 Алгоритм (buildImplicitEmdProduct):
 - такса EMD вычитается из суммы авиабилета и убирается из его TAXES (остальные таксы, например `ALL` у PC, остаются на билете);
-- EMD уходит отдельным продуктом: `PRODUCT_TYPE` = EMD/000000002, `NUMBER` = `{номер билета}-emd`, `RELATED_TICKET_NUMBER` = чистый номер билета, `EMD_NAME` = «EMD», `PAYMENTS.INVOICE` и такса EMD = сумма таксы, `COUPONS`/`COMMISSIONS` пустые, `CONJ_COUNT` = 0, `PENALTY` = 0;
+- EMD уходит отдельным продуктом: `PRODUCT_TYPE` = EMD/000000001 (тот же код, что у авиабилета; `prepareForApi` поднимает старые json с 000000002), `NUMBER` = `{номер билета}-emd`, `RELATED_TICKET_NUMBER` = чистый номер билета, `EMD_NAME` = «EMD», `PAYMENTS.INVOICE` и такса EMD = сумма таксы, `COUPONS`/`COMMISSIONS` пустые, `CONJ_COUNT` = 0, `PENALTY` = 0;
 - `UID` = `productUID(папка, normalizeTicketNumber(билет) . '-emd')` — от нормализованного номера, иначе один и тот же EMD получил бы разные UID в файлах с кодом АК и без;
 - при возврате EMD возвращается своим продуктом с тем же UID: `REFUND.AMOUNT` = такса EMD возвратного `air_ticket_prod`, штраф остаётся на билете;
 - `ApiSender::stripTicketPrefix()` сохраняет суффикс `-emd`, поэтому у 13-значных номеров (PC) билет и EMD уходят в 1С в одном формате: `2263660885` и `2263660885-emd`.
@@ -513,7 +515,7 @@ api.php?action=resend (POST, {file, source}) → читает JSON и отпра
 Правка в этом окне меняет только payload; таблица строится по json/ и не меняется.
 
 7.7. Галки отправки по поставщикам (SendPolicy)
-Настраиваются на странице setup.php, хранятся в config/settings.json:
+Настраиваются на странице setup.php, пишутся в config/settings.local.json (overlay; git pull не затирает):
 
 json
 
@@ -817,7 +819,7 @@ data_rows	GET	Строки таблицы заказов для data.php
 sync_references	POST	Синхронизация справочников через API 1С
 import_references	POST	Гибрид: multipart .txt и/или import/ на сервере; сессия Setup; при успехе чистит *.txt и пишет last_import
 setup_get	GET	Поставщики (ParserManager) и галки отправки в 1С; только при сессии setup.php, иначе 403
-setup_save	POST	Сохранение галок в settings.json → setup.suppliers; в app.log по строке на каждое изменение (поставщик + тип услуги), в ответе — число изменений; только при сессии setup.php, иначе 403
+setup_save	POST	Сохранение галок в settings.local.json → setup.suppliers; в app.log по строке на каждое изменение (поставщик + тип услуги), в ответе — число изменений; только при сессии setup.php, иначе 403
 setup_logs	GET	Журнал настроек: отфильтрованные строки app.log (offset, limit); только при сессии setup.php, иначе 403
 setup_diagnostics	GET	Сеть (1С, SFTP, SmartTravel) и пробная запись в рабочие папки; в app.log одна строка с числом OK/FAIL/SKIP; только при сессии setup.php, иначе 403
 setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zip; сессия setup.php, иначе 403
@@ -850,6 +852,8 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-11-30	EMD: PRODUCT_TYPE.CODE 000000001 как у авиа; prepareForApi правит уже сохранённые json (был 000000002, 1С искала SEGMENTS). Версия 1.4	parsers/MoyAgentParser.php, core/ApiSender.php, config/version.php
+2026-11-30	Галки Setup / last_run / порядок колонок → settings.local.json (SettingsStore); git pull больше не сбрасывает; версия 1.3	core/SettingsStore.php, api.php, process.php, Processor, setup/data/webhook/…, .gitignore, config/version.php
 2026-11-30	data.php: колонка «1С» (второй столбец) — ✓/✗/– по последнему OK/ERROR/SKIP из api_send.log; data_rows мержит api_status; после resend иконка обновляется	core/ApiSender.php, api.php, data.php, assets/style.css
 2026-11-17	WARNING/ERROR API 1С: в сообщение сразу вставляется тело ответа сервера (до 500 символов), без отсылки к колонке «Ответ сервера»	core/ApiSender.php
 2026-11-17	Setup: гибрид загрузки справочников (.txt с диска или из import/); index: три независимых журнала (файлы / запуски / служебные), Logger::getChannelLinesChunk; убран баннер «Начата обработка»	setup.php, api.php, index.php, assets/app.js, assets/style.css, core/Logger.php, core/Processor.php
@@ -932,7 +936,7 @@ JS: ES5 (совместимость), fetch API
 
 **Следующий этап (не сделано):** ночная автоактуализация справочников — нужен либо HTTP-сервис 1С (`syncAll`), либо регламент 1С, кладущий файлы в `import/` + отдельный ночной cron (не `auto_sync` на каждый `process.php`).
 
-config/settings.json — в git с паролями; на сервере ещё меняются `last_run` и `last_import`
+config/settings.json — в git с паролями; серверные runtime-поля — в config/settings.local.json (не в git)
 config/sftp_last_run.txt — не в git, пишется при SFTP
 API и SFTP пароли хранятся в settings.json открытым текстом
 Пароль страницы Setup — settings.json → setup.password (открытым текстом, первый уровень защиты: только чтобы сотрудники не заходили в настройки)
@@ -948,10 +952,10 @@ ORDER.UID = orderUID(папка_поставщика, INVOICE_NUMBER); PRODUCTS[
 Processor поддерживает glob(*.xml + *.json) — для XML и JSON поставщиков
 Retry при отправке в 1С: api.retry_attempts (0 = одна попытка); переотправка через 🔄 в data.php
 app.js обслуживает только index.php; data.php, api_logs.php и setup.php имеют встроенные скрипты
-Отправка в 1С фильтруется SendPolicy (settings.json → setup.suppliers): снятая галка типа услуги = SKIP в api_send.log, парсинг и json/ при этом не меняются. Новый парсер подхватывается автоматически (список от ParserManager, по умолчанию все галки включены) — настройки править не нужно
+Отправка в 1С фильтруется SendPolicy (settings.local.json → setup.suppliers поверх base): снятая галка типа услуги = SKIP в api_send.log, парсинг и json/ при этом не меняются. Новый парсер подхватывается автоматически (список от ParserManager, по умолчанию все галки включены) — настройки править не нужно
 SFTP встроен в runProcessing(); sftp_sync.php — standalone для отдельного запуска
 ext-curl обязателен (+ поддержка SFTP через libssh2)
-settings.json модифицируется автоматически (last_run), содержит секции api, sftp, smarttravel
+settings.json в git (пароли/API); runtime (last_run, галки, interval, колонки) — в settings.local.json через SettingsStore
 SUPPLIER берётся из getSupplierName(), НЕ из air_ticket_prod[@supplier]
 AGENT берётся из air_ticket_doc[@issuingAgent], НЕ из air_ticket_prod[@issuingAgent]
 BOOKING_AGENT берётся из reservation[@bookingAgent]

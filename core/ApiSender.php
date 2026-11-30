@@ -315,6 +315,17 @@ class ApiSender
                 $data['PRODUCTS'][$pIdx]['CURRENCY'] = $this->flattenRefToUid($product['CURRENCY']);
             }
 
+            // В 1С у EMD тот же код типа, что у авиабилета. Старые json/ могли
+            // сохранить 000000002 — из-за него 1С искала SEGMENTS и отвечала 400.
+            if (isset($product['PRODUCT_TYPE']) && is_array($product['PRODUCT_TYPE'])) {
+                $typeName = isset($product['PRODUCT_TYPE']['NAME'])
+                    ? (string)$product['PRODUCT_TYPE']['NAME']
+                    : '';
+                if ($typeName === 'EMD') {
+                    $data['PRODUCTS'][$pIdx]['PRODUCT_TYPE']['CODE'] = '000000001';
+                }
+            }
+
             // AGENT в 1С всегда null (определяется на стороне 1С); BOOKING_AGENT — {CODE, NAME}
             $data['PRODUCTS'][$pIdx]['AGENT'] = null;
             if (isset($product['BOOKING_AGENT']) && is_array($product['BOOKING_AGENT'])) {
