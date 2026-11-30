@@ -1,5 +1,5 @@
 {
-    "interval": 10,
+    "interval": 60,
     "last_run": 1790922493,
     "api": {
         "enabled": true,

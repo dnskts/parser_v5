@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-11-30
-**Обновлено после:** брони без выписки не уходят в 1С; EMD с номером билета — один продукт
+**Обновлено после:** интервал автообработки по умолчанию 60 с; в ZIP текущие настройки
 
 ---
 
@@ -767,7 +767,7 @@ formatAgent() — антидубль (V5): CODE===NAME → одно значен
 Это первый уровень защиты: полноценной авторизации в системе нет, цель — чтобы рядовые сотрудники не меняли настройки.
 Содержимое:
 - Кнопки «📚 Загрузить справочники» (выбор .txt с диска) и «Из папки на сервере» + дата references.last_import; рядом лимиты PHP upload/post
-- Кнопки выгрузки на ПК: «Скачать данные (ZIP)» (refs, settings, json/json_api, последние 100 input) и «Полный клон (ZIP)» (+весь input + logs). Распаковать в корень parser_v5
+- Кнопки выгрузки на ПК: «Скачать данные (ZIP)» (refs, текущие settings после слияния base+local, json/json_api, последние 100 input) и «Полный клон (ZIP)» (+весь input + logs). В архиве `config/settings.json` — то, что реально работает на сервере; `settings.local.json` кладётся рядом, если есть. Распаковать в корень parser_v5
 - Карточки поставщиков из ParserManager с галками «Продажи / Возвраты / Обмены» и кнопкой «Сохранить»
 - Секция «Диагностика»: кнопка «Проверить» (не при открытии страницы) — доступность API 1С (HEAD), SFTP, SmartTravel PULL и пробная запись в config/, logs/, json/, json_api/, input/moyagent/, input/smarttravel/, references/, references/import/. Заказ в 1С не отправляется. Итог пишется в app.log: `Setup: диагностика — OK: N, FAIL: M, SKIP: K`
 - Окно «Журнал настроек»: строки app.log по теме настроек (импорт справочников, сохранение галок, пропуски отправки, предупреждения справочников), опрос раз в 3 с, кнопка «Обновить», подгрузка истории при прокрутке вверх
@@ -855,6 +855,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-11-30	Интервал автообработки в settings.json по умолчанию 60 с. ZIP Setup: config/settings.json — слитые текущие настройки (SettingsStore::load), файл на сервере не переписывается. Версия 1.7	config/settings.json, core/SetupDataExport.php, config/version.php
 2026-11-30	Бронь без выписки не уходит в заказ; пустой бланк багажа склеивается с билетом; EMD с тем же номером, что у билета, — один продукт. Версия 1.6	parsers/MoyAgentParser.php, core/Processor.php, core/ApiSender.php, test.php, config/version.php
 2026-11-30	Неявный EMD получает купоны основного билета (1С: НаправлениеПерелета не объект при пустых COUPONS). Старые json добирают маршрут в prepareForApi. Версия 1.5	parsers/MoyAgentParser.php, core/ApiSender.php, config/version.php
 2026-11-30	EMD: PRODUCT_TYPE.CODE 000000001 как у авиа; prepareForApi правит уже сохранённые json (был 000000002, 1С искала SEGMENTS). Версия 1.4	parsers/MoyAgentParser.php, core/ApiSender.php, config/version.php

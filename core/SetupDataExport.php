@@ -13,6 +13,7 @@
  */
 
 require_once __DIR__ . '/Utils.php';
+require_once __DIR__ . '/SettingsStore.php';
 
 class SetupDataExport
 {
@@ -69,7 +70,22 @@ class SetupDataExport
                 continue;
             }
             $zipName = str_replace('\\', '/', $relative);
+            if ($relative === 'config/settings.json') {
+                continue;
+            }
             if ($zip->addFile($absolute, $zipName)) {
+                $added++;
+            }
+        }
+
+        $settingsPath = $this->baseDir . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'settings.json';
+        if (is_file($settingsPath)) {
+            $merged = SettingsStore::load($settingsPath);
+            $encoded = json_encode(
+                $merged,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            );
+            if ($encoded !== false && $zip->addFromString('config/settings.json', $encoded)) {
                 $added++;
             }
         }
@@ -104,9 +120,6 @@ class SetupDataExport
 
         $list = array_merge($list, $this->filesInDir('references', array('json'), false));
 
-        if (is_file($this->baseDir . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'settings.json')) {
-            $list[] = 'config/settings.json';
-        }
         if (is_file($this->baseDir . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'settings.local.json')) {
             $list[] = 'config/settings.local.json';
         }
