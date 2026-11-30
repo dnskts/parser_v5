@@ -206,30 +206,62 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
     </main>
 
     <div id="testOrderModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);">
-        <div style="position:absolute;top:20%;left:50%;transform:translateX(-50%);width:min(420px,92vw);background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.3);padding:16px;">
+        <div style="position:absolute;top:8%;left:50%;transform:translateX(-50%);width:min(640px,94vw);max-height:86vh;overflow:auto;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.3);padding:16px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
                 <strong>Тестовый запрос</strong>
                 <button type="button" id="testOrderClose" class="btn btn--secondary" style="padding:2px 10px;">✕</button>
             </div>
-            <p style="margin:0 0 12px;font-size:13px;color:#555;">Новый заказ на Тестова Теста Тестовича. Сумма до 1000 руб., сегментов от 1 до 3.</p>
-            <label style="display:block;margin-bottom:8px;font-size:13px;">Тип
-                <select id="testOrderType" style="display:block;width:100%;margin-top:4px;">
-                    <option value="air">Авиабилет</option>
-                    <option value="rail">ЖД-билет</option>
-                    <option value="emd">EMD</option>
-                    <option value="hotel">Отель</option>
-                </select>
-            </label>
-            <label style="display:block;margin-bottom:12px;font-size:13px;">Поставщик
-                <select id="testOrderSupplier" style="display:block;width:100%;margin-top:4px;">
-                    <?php foreach ($suppliers as $s): ?>
-                        <option value="<?php echo htmlspecialchars($s['folder']); ?>"><?php echo htmlspecialchars($s['name']); ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
-            <div style="display:flex;align-items:center;gap:12px;">
+            <p style="margin:0 0 12px;font-size:13px;color:#555;">Новый заказ на Тестова Теста Тестовича. Агент 161 — Курицын Денис.</p>
+            <div class="test-choice-label">Тип</div>
+            <div class="test-choice-row" id="testOrderTypes">
+                <button type="button" class="test-choice test-choice--on" data-value="air">Авиабилет</button>
+                <button type="button" class="test-choice" data-value="rail">ЖД-билет</button>
+                <button type="button" class="test-choice" data-value="emd">EMD</button>
+                <button type="button" class="test-choice" data-value="hotel">Отель</button>
+            </div>
+            <div class="test-choice-label">Поставщик</div>
+            <div class="test-choice-row" id="testOrderSuppliers">
+                <?php foreach ($suppliers as $s): ?>
+                    <button type="button" class="test-choice<?php echo $s['folder'] === 'moyagent' ? ' test-choice--on' : ''; ?>" data-value="<?php echo htmlspecialchars($s['folder']); ?>"><?php echo htmlspecialchars($s['name']); ?></button>
+                <?php endforeach; ?>
+            </div>
+            <div class="test-choice-label">Статус</div>
+            <div class="test-choice-row" id="testOrderStatuses">
+                <button type="button" class="test-choice test-choice--on" data-value="продажа">Продажа</button>
+                <button type="button" class="test-choice" data-value="возврат">Возврат</button>
+            </div>
+            <div style="display:flex;gap:16px;margin:8px 0 12px;font-size:13px;">
+                <label><input type="checkbox" id="testFeeOn" checked> Сбор поставщика</label>
+                <label><input type="checkbox" id="testCommissionOn" checked> Комиссия</label>
+            </div>
+            <div style="margin-bottom:12px;">
+                <button type="button" id="testOrderRandom" class="btn btn--outline">Рандом</button>
+            </div>
+            <div id="testSegmentsBlock">
+                <div class="test-choice-label">Сегменты</div>
+                <div class="test-choice-row" id="testOrderSegments">
+                    <button type="button" class="test-choice test-choice--on" data-value="1">1</button>
+                    <button type="button" class="test-choice" data-value="2">2</button>
+                    <button type="button" class="test-choice" data-value="3">3</button>
+                </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px;font-size:13px;">
+                <label>Сумма билета
+                    <input type="number" id="testAmount" min="0" step="0.01" placeholder="1–1000" style="display:block;width:120px;margin-top:4px;">
+                </label>
+                <label>Сбор поставщика
+                    <input type="number" id="testFee" min="0" step="0.01" placeholder="50–200" style="display:block;width:120px;margin-top:4px;">
+                </label>
+                <label>Комиссия
+                    <input type="number" id="testCommission" min="0" step="0.01" placeholder="50–200" style="display:block;width:120px;margin-top:4px;">
+                </label>
+                <label id="testPenaltyLabel" style="display:none;">Штраф
+                    <input type="number" id="testPenalty" min="0" step="0.01" value="0" style="display:block;width:120px;margin-top:4px;">
+                </label>
+            </div>
+            <div style="display:flex;align-items:flex-start;gap:12px;">
                 <button type="button" id="testOrderSend" class="btn">Отправить</button>
-                <span id="testOrderStatus" style="font-size:13px;color:#666;"></span>
+                <span id="testOrderStatus" style="font-size:13px;color:#333;line-height:1.4;"></span>
             </div>
         </div>
     </div>
@@ -489,26 +521,55 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
         updateSortLinks();
 
         var testModal = document.getElementById('testOrderModal');
-        var testType = document.getElementById('testOrderType');
-        var testSupplier = document.getElementById('testOrderSupplier');
         var testStatus = document.getElementById('testOrderStatus');
         var testSend = document.getElementById('testOrderSend');
-        function defaultTestSupplier(kind) {
-            var prefer = kind === 'rail' ? 'smarttravel' : (kind === 'hotel' ? 'demo_hotel' : 'moyagent');
-            for (var i = 0; i < testSupplier.options.length; i++) {
-                if (testSupplier.options[i].value === prefer) {
-                    testSupplier.value = prefer;
-                    return;
-                }
-            }
+        function choiceValue(rowId) {
+            var on = document.querySelector('#' + rowId + ' .test-choice--on');
+            return on ? on.getAttribute('data-value') : '';
         }
+        function bindChoices(rowId, onPick) {
+            var row = document.getElementById(rowId);
+            if (!row) return;
+            row.addEventListener('click', function(e) {
+                var btn = e.target.closest('.test-choice');
+                if (!btn || !row.contains(btn)) return;
+                var all = row.querySelectorAll('.test-choice');
+                for (var i = 0; i < all.length; i++) all[i].classList.remove('test-choice--on');
+                btn.classList.add('test-choice--on');
+                if (onPick) onPick(btn.getAttribute('data-value'));
+            });
+        }
+        function selectChoice(rowId, value) {
+            var row = document.getElementById(rowId);
+            if (!row) return;
+            var buttons = row.querySelectorAll('.test-choice');
+            var found = false;
+            for (var i = 0; i < buttons.length; i++) {
+                var on = buttons[i].getAttribute('data-value') === value;
+                buttons[i].classList.toggle('test-choice--on', on);
+                if (on) found = true;
+            }
+            return found;
+        }
+        function syncTestForm() {
+            var kind = choiceValue('testOrderTypes');
+            document.getElementById('testSegmentsBlock').style.display = kind === 'hotel' ? 'none' : '';
+            document.getElementById('testPenaltyLabel').style.display = choiceValue('testOrderStatuses') === 'возврат' ? '' : 'none';
+        }
+        bindChoices('testOrderTypes', function(kind) {
+            var prefer = kind === 'rail' ? 'smarttravel' : (kind === 'hotel' ? 'demo_hotel' : 'moyagent');
+            if (!selectChoice('testOrderSuppliers', prefer)) {
+                /* оставляем текущего поставщика, если такой папки нет */
+            }
+            syncTestForm();
+        });
+        bindChoices('testOrderSuppliers');
+        bindChoices('testOrderStatuses', syncTestForm);
+        bindChoices('testOrderSegments');
         document.getElementById('btnTestOrder').addEventListener('click', function() {
             testStatus.textContent = '';
-            defaultTestSupplier(testType.value);
+            syncTestForm();
             testModal.style.display = 'block';
-        });
-        testType.addEventListener('change', function() {
-            defaultTestSupplier(testType.value);
         });
         document.getElementById('testOrderClose').addEventListener('click', function() {
             testModal.style.display = 'none';
@@ -516,22 +577,41 @@ $suppliersJson = json_encode($suppliers, JSON_UNESCAPED_UNICODE);
         testModal.addEventListener('click', function(e) {
             if (e.target === testModal) testModal.style.display = 'none';
         });
+        document.getElementById('testOrderRandom').addEventListener('click', function() {
+            selectChoice('testOrderSegments', String(1 + Math.floor(Math.random() * 3)));
+            document.getElementById('testAmount').value = (Math.floor(Math.random() * 1000) + 1).toFixed(2);
+            if (document.getElementById('testFeeOn').checked) {
+                document.getElementById('testFee').value = String(50 + Math.floor(Math.random() * 151));
+            }
+            if (document.getElementById('testCommissionOn').checked) {
+                document.getElementById('testCommission').value = String(50 + Math.floor(Math.random() * 151));
+            }
+        });
         testSend.addEventListener('click', function() {
             testSend.disabled = true;
             testStatus.textContent = 'Отправка…';
+            var supplier = choiceValue('testOrderSuppliers');
             fetch('api.php?action=test_order', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ type: testType.value, supplier: testSupplier.value })
+                body: JSON.stringify({
+                    type: choiceValue('testOrderTypes'),
+                    supplier: supplier,
+                    segments: choiceValue('testOrderSegments'),
+                    amount: document.getElementById('testAmount').value,
+                    supplier_fee_on: document.getElementById('testFeeOn').checked,
+                    supplier_fee: document.getElementById('testFee').value,
+                    commission_on: document.getElementById('testCommissionOn').checked,
+                    commission: document.getElementById('testCommission').value,
+                    status: choiceValue('testOrderStatuses'),
+                    penalty: document.getElementById('testPenalty').value
+                })
             })
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
-                    if (!data || data.status !== 'ok') {
-                        testStatus.textContent = (data && data.message) ? data.message : 'Ошибка';
-                        return;
-                    }
-                    testStatus.textContent = data.message || 'Готово';
-                    var folder = data.supplier || testSupplier.value;
+                    testStatus.textContent = (data && data.message) ? data.message : 'Ошибка';
+                    if (!data || data.status !== 'ok') return;
+                    var folder = data.supplier || supplier;
                     loadedData[folder] = null;
                     switchTab(folder);
                 })

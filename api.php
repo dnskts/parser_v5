@@ -476,6 +476,16 @@ switch ($action) {
         $testInput = json_decode(file_get_contents('php://input'), true);
         $testType = (is_array($testInput) && isset($testInput['type'])) ? (string)$testInput['type'] : '';
         $testSupplier = (is_array($testInput) && isset($testInput['supplier'])) ? (string)$testInput['supplier'] : '';
+        $testOptions = array(
+            'segments' => (is_array($testInput) && isset($testInput['segments'])) ? $testInput['segments'] : null,
+            'amount' => (is_array($testInput) && isset($testInput['amount'])) ? $testInput['amount'] : null,
+            'supplier_fee_on' => is_array($testInput) && !empty($testInput['supplier_fee_on']),
+            'supplier_fee' => (is_array($testInput) && isset($testInput['supplier_fee'])) ? $testInput['supplier_fee'] : null,
+            'commission_on' => is_array($testInput) && !empty($testInput['commission_on']),
+            'commission' => (is_array($testInput) && isset($testInput['commission'])) ? $testInput['commission'] : null,
+            'status' => (is_array($testInput) && isset($testInput['status'])) ? $testInput['status'] : 'продажа',
+            'penalty' => (is_array($testInput) && isset($testInput['penalty'])) ? $testInput['penalty'] : 0
+        );
         require_once BASE_DIR . '/core/TestOrder.php';
         require_once BASE_DIR . '/core/ApiSender.php';
         require_once BASE_DIR . '/core/SendPolicy.php';
@@ -485,7 +495,7 @@ switch ($action) {
             : 'prod';
         try {
             $factory = new TestOrder(BASE_DIR . '/references', $uidProfile);
-            $built = $factory->build($testType, $testSupplier);
+            $built = $factory->build($testType, $testSupplier, $testOptions);
         } catch (Exception $e) {
             http_response_code(400);
             echo json_encode(array('status' => 'error', 'message' => $e->getMessage()), JSON_UNESCAPED_UNICODE);

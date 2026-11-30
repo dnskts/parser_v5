@@ -29,10 +29,11 @@ class TestOrder
     /**
      * @param string $type air|rail|emd|hotel
      * @param string $supplierFolder
+     * @param array  $options segments, amount, supplier_fee_on, supplier_fee, commission_on, commission, status, penalty
      * @return array order, file
      * @throws Exception
      */
-    public function build($type, $supplierFolder)
+    public function build($type, $supplierFolder, $options = array())
     {
         $allowed = array('air', 'rail', 'emd', 'hotel');
         if (!in_array($type, $allowed, true)) {
@@ -45,10 +46,28 @@ class TestOrder
 
         $invoice = 'TEST' . date('YmdHis') . sprintf('%03d', mt_rand(0, 999));
         $number = $this->randomDigits(10);
-        $amount = mt_rand(100, 100000) / 100;
+        $segments = isset($options['segments']) ? (int)$options['segments'] : mt_rand(1, 3);
+        if ($segments < 1) {
+            $segments = 1;
+        }
+        if ($segments > 3) {
+            $segments = 3;
+        }
+        $amount = $this->moneyOrRandom(isset($options['amount']) ? $options['amount'] : null, 1, 1000);
+        $status = (isset($options['status']) && $options['status'] === 'возврат') ? 'возврат' : 'продажа';
+        $penalty = isset($options['penalty']) ? (float)$options['penalty'] : 0;
+        if ($penalty < 0) {
+            $penalty = 0;
+        }
+        $supplierFee = !empty($options['supplier_fee_on'])
+            ? $this->moneyOrRandom(isset($options['supplier_fee']) ? $options['supplier_fee'] : null, 50, 200)
+            : null;
+        $commission = !empty($options['commission_on'])
+            ? $this->moneyOrRandom(isset($options['commission']) ? $options['commission'] : null, 50, 200)
+            : null;
         $now = date('YmdHis');
         $supplier = $this->supplierRef($supplierFolder);
-        $agent = $this->randomAgent();
+        $agent = $this->fixedAgent();
         $currency = $this->ruble();
 
         $product = array(
@@ -58,7 +77,7 @@ class TestOrder
             'RESERVATION_NUMBER' => $invoice,
             'BOOKING_AGENT' => $agent,
             'AGENT' => $agent,
-            'STATUS' => 'продажа',
+            'STATUS' => $status,
             'TICKET_TYPE' => 'OWN',
             'PASSENGER_AGE' => 'ADULT',
             'PASSENGER_BIRTH_DATE' => '01.01.1990',
@@ -69,7 +88,7 @@ class TestOrder
             'PASSENGER_DOC_COUNTRY' => 'RU',
             'PASSENGER_DOC_EXPIRE' => '01.01.2035',
             'CONJ_COUNT' => 1,
-            'PENALTY' => 0,
+            'PENALTY' => ($status === 'возврат') ? $penalty : 0,
             'SUPPLIER' => $supplier,
             'SUPPLIER_CODE' => $supplierFolder,
             'DISCOUNT' => 0,
@@ -88,8 +107,23 @@ class TestOrder
                 'EQUIVALENT_AMOUNT' => $amount,
                 'RELATED_TICKET_NUMBER' => null
             )),
-            'COMMISSIONS' => array()
+            'COMMISSIONS' => $this->buildCommissions($supplierFee, $commission)
         );
+        if ($status === 'возврат') {
+            $refundAmount = $amount - $penalty;
+            if ($refundAmount < 0) {
+                $refundAmount = 0;
+            }
+            $product['REFUND'] = array(
+                'DATA' => $now,
+                'AMOUNT' => $refundAmount,
+                'EQUIVALENT_AMOUNT' => $refundAmount,
+                'FEE_CLIENT' => 0,
+                'FEE_VENDOR' => 0,
+                'PENALTY_CLIENT' => $penalty,
+                'PENALTY_VENDOR' => $penalty
+            );
+        }
 
         if ($type === 'hotel') {
             $product['PRODUCT_TYPE'] = array('NAME' => 'Отельный билет', 'CODE' => '000000003');
@@ -105,11 +139,11 @@ class TestOrder
             ));
         } elseif ($type === 'rail') {
             $product['PRODUCT_TYPE'] = array('NAME' => 'ЖД-билет', 'CODE' => '000000001');
-            $product['SEGMENTS'] = $this->buildRailSegments();
+            $product['SEGMENTS'] = $this->buildRailSegments($segments);
             $product['CONJ_COUNT'] = count($product['SEGMENTS']);
         } else {
             $airline = $this->randomRef('airlines');
-            $coupons = $this->buildAirCoupons($airline);
+            $coupons = $this->buildAirCoupons($airline, $segments);
             $product['PRODUCT_TYPE'] = array(
                 'NAME' => ($type === 'emd') ? 'EMD' : 'Авиабилет',
                 'CODE' => '000000001'
@@ -145,10 +179,9 @@ class TestOrder
     /**
      * @return array
      */
-    private function buildAirCoupons($airline)
+    private function buildAirCoupons($airline, $count)
     {
-        $count = mt_rand(1, 3);
-        $stops = $this->pickDistinct('airports', $count + 1);
+        $stops = $this->pickDistinct('airports', $count + 1, 'air');
         $coupons = array();
         $depart = strtotime('+1 day 08:00:00');
         for ($i = 0; $i < $count; $i++) {
@@ -172,10 +205,9 @@ class TestOrder
     /**
      * @return array
      */
-    private function buildRailSegments()
+    private function buildRailSegments($count)
     {
-        $count = mt_rand(1, 3);
-        $stops = $this->pickDistinct('airports', $count + 1);
+        $stops = $this->pickDistinct('airports', $count + 1, 'rail');
         $segments = array();
         $depart = strtotime('+1 day 09:00:00');
         for ($i = 0; $i < $count; $i++) {
@@ -237,24 +269,80 @@ class TestOrder
      * @return array
      * @throws Exception
      */
-    private function randomAgent()
+    private function fixedAgent()
     {
-        $pool = array();
         foreach ($this->loadRef('agents') as $row) {
             if (!is_array($row)) {
                 continue;
             }
-            $code = isset($row['code']) ? trim((string)$row['code']) : '';
-            $name = isset($row['name']) ? trim((string)$row['name']) : '';
-            if ($code === '' || $name === '' || isset($row['_hint'])) {
-                continue;
+            if (isset($row['code']) && (string)$row['code'] === '161') {
+                $name = isset($row['name']) ? trim((string)$row['name']) : '';
+                if ($name === '') {
+                    $name = 'Курицын Денис Станиславович';
+                }
+                return array('CODE' => '161', 'NAME' => $name);
             }
-            $pool[] = array('CODE' => $code, 'NAME' => $name);
         }
-        if (empty($pool)) {
-            throw new Exception('В справочнике агентов нет записей');
+        return array('CODE' => '161', 'NAME' => 'Курицын Денис Станиславович');
+    }
+
+    /**
+     * @param float|null $supplierFee
+     * @param float|null $commission
+     * @return array
+     */
+    private function buildCommissions($supplierFee, $commission)
+    {
+        $rows = array();
+        if ($supplierFee !== null && $supplierFee > 0) {
+            $rows[] = array(
+                'TYPE' => 'CLIENT',
+                'NAME' => 'Сбор поставщика',
+                'AMOUNT' => $supplierFee,
+                'EQUIVALENT_AMOUNT' => $supplierFee,
+                'RATE' => null
+            );
         }
-        return $pool[mt_rand(0, count($pool) - 1)];
+        if ($commission !== null && $commission > 0) {
+            $rows[] = array(
+                'TYPE' => 'VENDOR',
+                'NAME' => 'Комиссия поставщика',
+                'AMOUNT' => $commission,
+                'EQUIVALENT_AMOUNT' => $commission,
+                'RATE' => null
+            );
+        }
+        return $rows;
+    }
+
+    /**
+     * Пустое значение — случайная сумма в диапазоне. Иначе число как есть, но не ниже 0.
+     *
+     * @param mixed $value
+     * @param float $min
+     * @param float $max
+     * @return float
+     */
+    private function moneyOrRandom($value, $min, $max)
+    {
+        if ($value === null || $value === '') {
+            return mt_rand((int)$min, (int)$max);
+        }
+        $number = (float)$value;
+        if ($number < 0) {
+            $number = 0;
+        }
+        return $number;
+    }
+
+    /**
+     * @param string $name
+     * @return bool
+     */
+    private function isRailPlace($name)
+    {
+        return mb_stripos($name, 'ЖД', 0, 'UTF-8') !== false
+            || mb_stripos($name, 'вокзал', 0, 'UTF-8') !== false;
     }
 
     /**
@@ -274,9 +362,9 @@ class TestOrder
      * @return array
      * @throws Exception
      */
-    private function pickDistinct($type, $count)
+    private function pickDistinct($type, $count, $place = null)
     {
-        $pool = $this->refPool($type);
+        $pool = $this->refPool($type, $place);
         if (count($pool) < $count) {
             throw new Exception('В справочнике ' . $type . ' меньше ' . $count . ' записей с UID');
         }
@@ -296,7 +384,7 @@ class TestOrder
      * @return array
      * @throws Exception
      */
-    private function refPool($type)
+    private function refPool($type, $place = null)
     {
         $pool = array();
         foreach ($this->loadRef($type) as $row) {
@@ -305,6 +393,12 @@ class TestOrder
             }
             $ref = $this->asRef($row);
             if ($ref['UID'] === '' || $ref['CODE'] === '') {
+                continue;
+            }
+            if ($type === 'airports' && $place === 'air' && $this->isRailPlace($ref['NAME'])) {
+                continue;
+            }
+            if ($type === 'airports' && $place === 'rail' && !$this->isRailPlace($ref['NAME'])) {
                 continue;
             }
             $pool[] = $ref;

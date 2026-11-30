@@ -821,6 +821,34 @@ a.btn {
     background-color: #fde8ef;
 }
 
+.test-choice-label {
+    font-size: 13px;
+    margin: 8px 0 4px;
+    color: #444;
+}
+
+.test-choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.test-choice {
+    border: 1px solid #cbd5e0;
+    background: #fff;
+    border-radius: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.test-choice--on {
+    background: #2b6cb0;
+    border-color: #2b6cb0;
+    color: #fff;
+}
+
 /* Подсветка строки при выделении */
 .data-table__row--selected {
     background-color: #d0e4f7 !important;
