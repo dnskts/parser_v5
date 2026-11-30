@@ -283,6 +283,9 @@ class Logger
         if (strpos($l, 'обнаружен парсер') !== false) {
             return 'drop';
         }
+        if (strpos($l, 'автосинхронизация справочников отключена') !== false) {
+            return 'drop';
+        }
         // Итог запуска Processor
         if (strpos($l, 'обработка завершена:') !== false) {
             return 'runs';

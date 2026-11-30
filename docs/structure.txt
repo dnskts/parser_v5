@@ -31,7 +31,7 @@
 |------|----------|
 | `config/settings.json` | Базовый файл настроек **в git**: секции `api`, `sftp`, `smarttravel`, `references` (пароли/URL/uid_profile), `setup.password`, дефолтные `setup.suppliers`. Runtime-поля (галки, last_run, interval, порядок колонок/вкладок, last_import) перекрываются из local. |
 | `config/settings.local.json` | Overlay **не в git**. Пишется через `SettingsStore::saveLocalPatch`. При чтении deep-merge поверх `settings.json` (local побеждает). Создаётся при первом `load`, если файла ещё нет (миграция из base). |
-| `config/version.php` | Версия приложения (`return '2.2';`). Показывается в шапке на всех страницах. При каждой заметной выкладке на git увеличивать. |
+| `config/version.php` | Версия приложения (`return '2.3';`). Показывается в шапке на всех страницах. При каждой заметной выкладке на git увеличивать. |
 | `config/sftp_last_run.txt` | Одна строка — timestamp последней успешной SFTP-синхронизации. Обновляется после каждого запуска SftpSync (из process.php или sftp_sync.php). Используется для проверки интервала между синхронизациями. Не в git. |
 
 ---

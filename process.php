@@ -197,9 +197,8 @@ function syncReferences()
     $autoSync = isset($refSettings['auto_sync']) ? $refSettings['auto_sync'] : false;
     $apiUrl = isset($refSettings['api_url']) ? trim($refSettings['api_url']) : '';
 
+    // Выключено или нет URL — молча выходим (не засоряем «Служебные»)
     if (!$autoSync || $apiUrl === '') {
-        $logger = new Logger(BASE_DIR . '/logs/app.log');
-        $logger->info('Автосинхронизация справочников отключена');
         return array();
     }
 
