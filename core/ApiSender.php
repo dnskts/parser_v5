@@ -317,6 +317,7 @@ class ApiSender
 
             // В 1С у EMD тот же код типа, что у авиабилета. Старые json/ могли
             // сохранить 000000002 — из-за него 1С искала SEGMENTS и отвечала 400.
+            $typeName = '';
             if (isset($product['PRODUCT_TYPE']) && is_array($product['PRODUCT_TYPE'])) {
                 $typeName = isset($product['PRODUCT_TYPE']['NAME'])
                     ? (string)$product['PRODUCT_TYPE']['NAME']
@@ -334,7 +335,37 @@ class ApiSender
                 $data['PRODUCTS'][$pIdx]['BOOKING_AGENT'] = $booking;
             }
 
-            if (!isset($product['COUPONS']) || !is_array($product['COUPONS'])) {
+            // У неявного EMD купонов нет, а 1С на авиакоде строит НаправлениеПерелета
+            // из аэропортов купона. Берём маршрут связанного билета.
+            $coupons = (isset($product['COUPONS']) && is_array($product['COUPONS']))
+                ? $product['COUPONS']
+                : array();
+            if ($typeName === 'EMD' && count($coupons) === 0) {
+                $relatedNumber = isset($data['PRODUCTS'][$pIdx]['RELATED_TICKET_NUMBER'])
+                    ? (string)$data['PRODUCTS'][$pIdx]['RELATED_TICKET_NUMBER']
+                    : '';
+                if ($relatedNumber !== '') {
+                    foreach ($data['PRODUCTS'] as $otherIdx => $other) {
+                        if ($otherIdx === $pIdx || !is_array($other)) {
+                            continue;
+                        }
+                        $otherNumber = isset($other['NUMBER'])
+                            ? (string)$this->stripTicketPrefix($other['NUMBER'])
+                            : '';
+                        if ($otherNumber !== $relatedNumber) {
+                            continue;
+                        }
+                        if (isset($other['COUPONS']) && is_array($other['COUPONS']) && count($other['COUPONS']) > 0) {
+                            $coupons = $other['COUPONS'];
+                            break;
+                        }
+                    }
+                }
+            }
+            $data['PRODUCTS'][$pIdx]['COUPONS'] = $coupons;
+            $product['COUPONS'] = $coupons;
+
+            if (count($coupons) === 0) {
                 continue;
             }
 

@@ -271,6 +271,7 @@ class MoyAgentParser implements ParserInterface
                     'traveller' => $traveller,
                     'currency' => $currency,
                     'invoice_amount' => $emdOrig,
+                    'coupons' => $coupons,
                     'refund' => array('date' => $refundDate, 'amount' => $emdRef)
                 ));
             }
@@ -467,7 +468,8 @@ class MoyAgentParser implements ParserInterface
                         'flight_type_raw' => $flightTypeRaw,
                         'gds_id' => $gdsId,
                         'traveller' => $traveller,
-                        'currency' => $currency
+                        'currency' => $currency,
+                        'coupons' => $coupons
                     ));
                 }
             }
@@ -1043,6 +1045,7 @@ class MoyAgentParser implements ParserInterface
      *                       reservation_number, booking_agent, agent, passenger_age,
      *                       passenger_doc_info, carrier, supplier_code, seg_carriers,
      *                       flight_type_raw, gds_id, traveller, currency,
+     *                       coupons (маршрут билета — 1С строит из него направление),
      *                       invoice_amount (опц.), refund (опц.: date, amount)
      * @return array продукт ORDER
      */
@@ -1054,6 +1057,9 @@ class MoyAgentParser implements ParserInterface
         $invoiceAmount = isset($context['invoice_amount'])
             ? (float)$context['invoice_amount']
             : $emdSum;
+        $coupons = (isset($context['coupons']) && is_array($context['coupons']))
+            ? $context['coupons']
+            : array();
 
         // UID — от нормализованного номера: в разных файлах один билет
         // приходит то с кодом авиакомпании, то без него
@@ -1093,7 +1099,7 @@ class MoyAgentParser implements ParserInterface
             'GDS_NAME' => $this->mapGdsId($context['gds_id']),
             'RELATED_TICKET_NUMBER' => $ticketNumber,
             'EMD_NAME' => self::IMPLICIT_EMD_NAME,
-            'COUPONS' => array(),
+            'COUPONS' => $coupons,
             'TRAVELLER' => $context['traveller'],
             'TAXES' => array(
                 array(
