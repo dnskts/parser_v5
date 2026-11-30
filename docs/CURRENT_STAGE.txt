@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-11-30
-**Обновлено после:** форма тестового запроса: аэропорты отдельно от вокзалов, агент 161; версия 1.9
+**Обновлено после:** ЖД-билет в 1С — тип 000000002, перевозчик UID РЖД ЦПР; версия 2.0
 
 ---
 
@@ -855,6 +855,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-11-30	ЖД: тип «ЖДбилет» / 000000002. В CARRIER при отправке UID «РЖД — ЦИФРОВЫЕ ПАССАЖИРСКИЕ РЕШЕНИЯ»; в таблице SmartTravel остаётся текстовое название. AGENT и CLIENT по-прежнему null. Версия 2.0	parsers/SmartTravelParser.php, core/ApiSender.php, core/TestOrder.php, config/version.php
 2026-11-30	Тестовый запрос: кнопки типа и поставщика, авиа без вокзалов, агент 161, сбор и комиссия, рандом и ручные суммы, ответ 1С рядом с «Отправить». Версия 1.9	core/TestOrder.php, api.php, data.php, assets/style.css, config/version.php
 2026-11-30	data.php: кнопка «Тестовый запрос» — попап (авиа/ЖД/EMD/отель и поставщик), JSON `test_{папка}_….json`, строка светло-розовая, отправка в 1С. Версия 1.8	core/TestOrder.php, api.php, data.php, assets/style.css, core/SendPolicy.php, core/DataTableHelpers.php, config/version.php
 2026-11-30	Интервал автообработки в settings.json по умолчанию 60 с. ZIP Setup: config/settings.json — слитые текущие настройки (SettingsStore::load), файл на сервере не переписывается. Версия 1.7	config/settings.json, core/SetupDataExport.php, config/version.php

@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/Utils.php';
+require_once __DIR__ . '/ApiSender.php';
 
 class TestOrder
 {
@@ -138,7 +139,8 @@ class TestOrder
                 'AMOUNT' => $amount
             ));
         } elseif ($type === 'rail') {
-            $product['PRODUCT_TYPE'] = array('NAME' => 'ЖД-билет', 'CODE' => '000000001');
+            $product['PRODUCT_TYPE'] = array('NAME' => 'ЖДбилет', 'CODE' => '000000002');
+            $product['CARRIER'] = ApiSender::RAIL_CARRIER_UID;
             $product['SEGMENTS'] = $this->buildRailSegments($segments);
             $product['CONJ_COUNT'] = count($product['SEGMENTS']);
         } else {

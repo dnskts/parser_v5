@@ -258,7 +258,7 @@ class SmartTravelParser implements ParserInterface
 
         $product = array(
             'UID'                => Utils::productUID($this->getSupplierFolder(), $blankNumber),
-            'PRODUCT_TYPE'       => array('NAME' => 'ЖД-билет', 'CODE' => '000000001'),
+            'PRODUCT_TYPE'       => array('NAME' => 'ЖДбилет', 'CODE' => '000000002'),
             'NUMBER'             => $blankNumber,
             'ISSUE_DATE'         => $this->formatSmartDate($confirmDt),
             'RESERVATION_NUMBER' => $reservationNum,
@@ -374,7 +374,7 @@ class SmartTravelParser implements ParserInterface
 
         $product = array(
             'UID'                => Utils::productUID($this->getSupplierFolder(), $number),
-            'PRODUCT_TYPE'       => array('NAME' => 'ЖД-билет', 'CODE' => '000000001'),
+            'PRODUCT_TYPE'       => array('NAME' => 'ЖДбилет', 'CODE' => '000000002'),
             'NUMBER'             => $number,
             'ISSUE_DATE'         => $this->formatSmartDate($confirmDt),
             'RESERVATION_NUMBER' => $reservationNum,
@@ -487,7 +487,7 @@ class SmartTravelParser implements ParserInterface
 
                 $product = array(
                     'UID'                => Utils::productUID($this->getSupplierFolder(), $number),
-                    'PRODUCT_TYPE'       => array('NAME' => 'ЖД-билет', 'CODE' => '000000001'),
+                    'PRODUCT_TYPE'       => array('NAME' => 'ЖДбилет', 'CODE' => '000000002'),
                     'NUMBER'             => $number,
                     'ISSUE_DATE'         => $this->formatSmartDate($itemConfirmDt),
                     'RESERVATION_NUMBER' => $itemReservation,

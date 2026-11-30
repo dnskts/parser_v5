@@ -27,6 +27,9 @@ class ApiSender
     /** Код таксы «тариф» в 1С: парсеры отдают эту строку с пустым CODE */
     const FARE_TAX_CODE = 'Тариф';
 
+    /** Контрагент ОАО «РЖД» пока нет в справочнике: в CARRIER ЖД уходит «РЖД — ЦИФРОВЫЕ ПАССАЖИРСКИЕ РЕШЕНИЯ» */
+    const RAIL_CARRIER_UID = '9f86f6c1-9b69-11e9-b97d-0050569c2148';
+
     /** @var array Настройки API: url, login, password, timeout, enabled */
     private $config;
 
@@ -328,6 +331,14 @@ class ApiSender
                     : '';
                 if ($typeName === 'EMD') {
                     $data['PRODUCTS'][$pIdx]['PRODUCT_TYPE']['CODE'] = '000000001';
+                }
+                $typeCode = isset($data['PRODUCTS'][$pIdx]['PRODUCT_TYPE']['CODE'])
+                    ? (string)$data['PRODUCTS'][$pIdx]['PRODUCT_TYPE']['CODE']
+                    : '';
+                if ($typeName === 'ЖДбилет' || $typeName === 'ЖД-билет' || ($typeCode === '000000002' && $typeName !== 'EMD')) {
+                    $data['PRODUCTS'][$pIdx]['PRODUCT_TYPE']['NAME'] = 'ЖДбилет';
+                    $data['PRODUCTS'][$pIdx]['PRODUCT_TYPE']['CODE'] = '000000002';
+                    $data['PRODUCTS'][$pIdx]['CARRIER'] = self::RAIL_CARRIER_UID;
                 }
             }
 
