@@ -13,7 +13,7 @@ json/ — результаты JSON
 logs/ — app.log + api_send.log(JSON Lines) + api_ext.log(внешние обращения) + sftp_sync.log
 index.php — панель (два окна журнала: События / Служебные; infinite scroll логов)
 data.php — вкладки по парсерам, загрузка через data_rows + «Загрузить ещё», 60 колонок, resend 🔄, фильтр, сортировка, XLSX
-api_logs.php — журнал внешних обращений 1С и поставщиков (галки фильтров, понятные пояснения, тех. колонка)
+api_logs.php — журнал внешних обращений 1С и поставщиков (галки фильтров и колонок в settings.local.json, понятные пояснения, тех. колонка)
 setup.php — настройки под паролем (settings.setup.password): загрузка справочников + галки отправки в 1С по поставщикам + журнал настроек
 api.php — AJAX API (logs/run/settings/clear_logs/clear_json/resend/data_rows/import_references/setup_get/setup_save/setup_logs; logs?offset&limit)
 process.php — pipeline: runSftpSync + Processor (CLI cron + require из api.php)

@@ -49,6 +49,9 @@ class ApiSender
     /** @var array Тех. поля последнего сетевого запроса к 1С */
     private $lastTech = array();
 
+    /** @var string Номер заказа текущей отправки */
+    private $lastInvoice = '';
+
     /**
      * Создание отправителя.
      *
@@ -176,6 +179,7 @@ class ApiSender
     public function send($orderData, $jsonFileName, $sourceXml = '')
     {
         $this->lastTech = array();
+        $this->lastInvoice = isset($orderData['INVOICE_NUMBER']) ? (string)$orderData['INVOICE_NUMBER'] : '';
         $enabled = isset($this->config['enabled']) ? (bool)$this->config['enabled'] : false;
 
         if (!$enabled) {
@@ -211,6 +215,7 @@ class ApiSender
         }
 
         $invoiceNumber = isset($orderData['INVOICE_NUMBER']) ? $orderData['INVOICE_NUMBER'] : '?';
+        $this->lastInvoice = (string)$invoiceNumber;
         $this->writeLog('SEND', $jsonFileName, $sourceXml, null, null,
             "Отправка заказа #{$invoiceNumber} на {$url} (" . strlen($jsonBody) . " байт)");
 
@@ -941,11 +946,12 @@ class ApiSender
      */
     private function writeExternalSend($status, $jsonFileName, $sourceXml, $httpCode, $responseBody, $message)
     {
-        $invoice = '';
-        if (preg_match('/#([0-9A-Za-z_-]+)/', (string)$message, $m)) {
+        $invoice = $this->lastInvoice;
+        if ($invoice === '' && preg_match('/#([0-9A-Za-z_-]+)/', (string)$message, $m)) {
             $invoice = $m[1];
         }
         $operation = ($status === 'SKIP') ? 'SKIP' : 'POST';
+        $direction = ($status === 'OK' || $status === 'ERROR') ? 'reply' : 'out';
         $human = $message;
         if ($status === 'SEND') {
             $human = ($invoice !== '')
@@ -979,7 +985,7 @@ class ApiSender
 
         $tech = $this->lastTech;
         $this->externalLog->write(array(
-            'direction'  => 'out',
+            'direction'  => $direction,
             'peer'       => '1c',
             'peer_name'  => '1С',
             'transport'  => 'http',

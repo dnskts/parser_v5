@@ -346,6 +346,7 @@ switch ($action) {
             break;
         }
 
+        $apiSender->isAvailable();
         $sendResult = $apiSender->send($orderData, $jsonFile, $sourceXml);
 
         echo json_encode(array(
@@ -525,6 +526,7 @@ switch ($action) {
             $sendMessage = "Отправка отключена для типа «{$check['blocked_status']}» (поставщик {$testSupplier})";
             $apiSender->logSkipped($testFile, 'test', $sendMessage);
         } else {
+            $apiSender->isAvailable();
             $sendResult = $apiSender->send($testOrder, $testFile, 'test');
             $sent = !empty($sendResult['success']);
             $sendMessage = isset($sendResult['message']) ? $sendResult['message'] : '';

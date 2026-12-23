@@ -315,6 +315,13 @@ class ExternalLog
     private function decorate($entry)
     {
         $entry = $this->normalize($entry);
+        if ($entry['direction'] === 'out'
+            && $entry['peer'] === '1c'
+            && $entry['operation'] === 'POST'
+            && ($entry['status'] === 'OK' || $entry['status'] === 'ERROR')
+        ) {
+            $entry['direction'] = 'reply';
+        }
         if (empty($entry['tech'])) {
             $entry['tech'] = $this->formatTech($entry);
         }
@@ -335,7 +342,13 @@ class ExternalLog
      */
     public function labelDirection($direction)
     {
-        return ($direction === 'in') ? 'Нам прислали' : 'Мы обратились';
+        if ($direction === 'in') {
+            return 'Нам прислали';
+        }
+        if ($direction === 'reply') {
+            return '1С ответила';
+        }
+        return 'Мы обратились';
     }
 
     /**
@@ -497,9 +510,10 @@ class ExternalLog
                 $invoice = $m[1];
             }
             $operation = ($status === 'SKIP') ? 'SKIP' : 'POST';
+            $direction = ($status === 'OK' || $status === 'ERROR') ? 'reply' : 'out';
             $out[] = array(
                 'timestamp'  => isset($old['timestamp']) ? $old['timestamp'] : '',
-                'direction'  => 'out',
+                'direction'  => $direction,
                 'peer'       => '1c',
                 'peer_name'  => '1С',
                 'transport'  => 'http',

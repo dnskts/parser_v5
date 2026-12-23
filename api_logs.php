@@ -25,6 +25,29 @@ $externalLog = ExternalLog::createDefault();
  *
  * @return array folder => name
  */
+/**
+ * Карта галок: пустой список превращаем в объект, чтобы JSON не стал [].
+ *
+ * @param mixed $raw
+ * @return array
+ */
+function apiLogsPrefMap($raw)
+{
+    if (!is_array($raw) || empty($raw)) {
+        return array();
+    }
+    $keys = array_keys($raw);
+    $isList = ($keys === range(0, count($raw) - 1));
+    if ($isList) {
+        return array();
+    }
+    $out = array();
+    foreach ($raw as $key => $val) {
+        $out[(string)$key] = !empty($val);
+    }
+    return $out;
+}
+
 function apiLogsParserNames()
 {
     $logger = new Logger(__DIR__ . '/logs/app.log');
@@ -66,8 +89,38 @@ if (isset($_GET['action'])) {
         echo json_encode(array(
             'success' => true,
             'enabled' => isset($apiConfig['enabled']) ? (bool)$apiConfig['enabled'] : false,
-            'url'     => isset($apiConfig['url']) ? $apiConfig['url'] : ''
+            'url'     => isset($apiConfig['url']) ? $apiConfig['url'] : '',
+            'prefs'   => array(
+                'peers' => (object)apiLogsPrefMap(isset($settings['api_logs_peers']) ? $settings['api_logs_peers'] : array()),
+                'operations' => (object)apiLogsPrefMap(isset($settings['api_logs_operations']) ? $settings['api_logs_operations'] : array()),
+                'columns' => (object)apiLogsPrefMap(isset($settings['api_logs_columns']) ? $settings['api_logs_columns'] : array())
+            )
         ), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    if ($_GET['action'] === 'save_prefs') {
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($input)) {
+            http_response_code(400);
+            echo json_encode(array('success' => false, 'message' => 'Неверный формат'), JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $patch = array();
+        if (isset($input['peers']) && is_array($input['peers'])) {
+            $patch['api_logs_peers'] = apiLogsPrefMap($input['peers']);
+        }
+        if (isset($input['operations']) && is_array($input['operations'])) {
+            $patch['api_logs_operations'] = apiLogsPrefMap($input['operations']);
+        }
+        if (isset($input['columns']) && is_array($input['columns'])) {
+            $patch['api_logs_columns'] = apiLogsPrefMap($input['columns']);
+        }
+        if (empty($patch) || !SettingsStore::saveLocalPatch($configFile, $patch)) {
+            http_response_code(500);
+            echo json_encode(array('success' => false, 'message' => 'Не удалось сохранить галки'), JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        echo json_encode(array('success' => true), JSON_UNESCAPED_UNICODE);
         exit;
     }
     echo json_encode(array('success' => false, 'message' => 'Неизвестное действие'), JSON_UNESCAPED_UNICODE);
@@ -118,6 +171,7 @@ if (isset($_GET['action'])) {
         .api-tech,.api-resp{max-width:280px;max-height:48px;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-family:monospace;color:#64748b;cursor:pointer}
         .api-tech:hover,.api-resp:hover,.api-tech.api-cell--open,.api-resp.api-cell--open{max-height:none;overflow:visible;white-space:normal;background:#f1f5f9}
         .api-empty{text-align:center;padding:40px;color:#94a3b8;font-size:15px}
+        .api-col--hidden{display:none}
     </style>
 </head>
 <body>
@@ -132,6 +186,7 @@ if (isset($_GET['action'])) {
                     <a href="index.php" class="nav__link">Панель управления</a>
                     <a href="data.php" class="nav__link">Обработанные заказы</a>
                     <a href="api_logs.php" class="nav__link nav__link--active">Логи API</a>
+                    <a href="setup.php" class="nav__link">Настройки</a>
                     <a href="test.php" class="nav__link">Тесты</a>
                 </nav>
             </div>
@@ -160,24 +215,28 @@ if (isset($_GET['action'])) {
                     <div class="api-filters__title">Что сделали</div>
                     <div class="api-filters__list" id="filter-ops"></div>
                 </div>
+                <div class="api-filters__group">
+                    <div class="api-filters__title">Колонки</div>
+                    <div class="api-filters__list" id="filter-cols"></div>
+                </div>
             </div>
 
             <div class="api-wrap">
                 <table class="api-tbl">
                     <thead>
                         <tr>
-                            <th>Дата/время</th>
-                            <th>Куда</th>
-                            <th>Кто</th>
-                            <th>Способ связи</th>
-                            <th>Что сделали</th>
-                            <th>Результат</th>
-                            <th>Код ответа</th>
-                            <th>Файл</th>
-                            <th>Что произошло</th>
-                            <th>Тех. информация</th>
-                            <th>Ответ сервера</th>
-                            <th>Обработано</th>
+                            <th data-col="timestamp">Дата/время</th>
+                            <th data-col="direction">Куда</th>
+                            <th data-col="peer">Кто</th>
+                            <th data-col="transport">Способ связи</th>
+                            <th data-col="operation">Что сделали</th>
+                            <th data-col="status">Результат</th>
+                            <th data-col="http">Код ответа</th>
+                            <th data-col="file">Файл</th>
+                            <th data-col="message">Что произошло</th>
+                            <th data-col="tech">Тех. информация</th>
+                            <th data-col="response">Ответ сервера</th>
+                            <th data-col="done">Обработано</th>
                         </tr>
                     </thead>
                     <tbody id="api-body">
@@ -195,15 +254,30 @@ if (isset($_GET['action'])) {
     <script>
     (function(){
         var DONE_KEY='api_logs_done';
-        var FILTER_KEY='api_logs_filters';
         var body=document.getElementById('api-body');
         var count=document.getElementById('api-count');
         var stBlock=document.getElementById('api-status');
         var stText=document.getElementById('api-status-text');
         var peersBox=document.getElementById('filter-peers');
         var opsBox=document.getElementById('filter-ops');
+        var colsBox=document.getElementById('filter-cols');
         var lastEntries=[];
         var lastFilters={peers:[],operations:[]};
+        var prefs={peers:{},operations:{},columns:{}};
+        var COLUMN_DEFS=[
+            {id:'timestamp',label:'Дата/время'},
+            {id:'direction',label:'Куда'},
+            {id:'peer',label:'Кто'},
+            {id:'transport',label:'Способ связи'},
+            {id:'operation',label:'Что сделали'},
+            {id:'status',label:'Результат'},
+            {id:'http',label:'Код ответа'},
+            {id:'file',label:'Файл'},
+            {id:'message',label:'Что произошло'},
+            {id:'tech',label:'Тех. информация'},
+            {id:'response',label:'Ответ сервера'},
+            {id:'done',label:'Обработано'}
+        ];
 
         function esc(s){
             if(s===null||typeof s==='undefined')return'';
@@ -238,22 +312,55 @@ if (isset($_GET['action'])) {
         function saveDoneMap(map){
             try{localStorage.setItem(DONE_KEY,JSON.stringify(map));}catch(err){}
         }
-        function loadFilterState(){
-            try{
-                var raw=localStorage.getItem(FILTER_KEY);
-                var obj=raw?JSON.parse(raw):{};
-                return (obj&&typeof obj==='object')?obj:{};
-            }catch(err){
-                return {};
+        function isChecked(group,id){
+            if(!prefs[group]||typeof prefs[group][id]==='undefined')return true;
+            return !!prefs[group][id];
+        }
+        function savePrefs(){
+            fetch('api_logs.php?action=save_prefs',{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({
+                    peers:prefs.peers||{},
+                    operations:prefs.operations||{},
+                    columns:prefs.columns||{}
+                })
+            }).catch(function(){});
+        }
+        function asMap(v){
+            if(!v||typeof v!=='object'||Object.prototype.toString.call(v)==='[object Array]')return {};
+            return v;
+        }
+        function applyPrefs(raw){
+            raw=raw||{};
+            prefs.peers=asMap(raw.peers);
+            prefs.operations=asMap(raw.operations);
+            prefs.columns=asMap(raw.columns);
+        }
+        function applyColumnVisibility(){
+            var nodes=document.querySelectorAll('[data-col]');
+            for(var i=0;i<nodes.length;i++){
+                var id=nodes[i].getAttribute('data-col');
+                if(isChecked('columns',id))nodes[i].classList.remove('api-col--hidden');
+                else nodes[i].classList.add('api-col--hidden');
             }
         }
-        function saveFilterState(state){
-            try{localStorage.setItem(FILTER_KEY,JSON.stringify(state));}catch(err){}
+        function visibleColCount(){
+            var n=0;
+            for(var i=0;i<COLUMN_DEFS.length;i++){
+                if(isChecked('columns',COLUMN_DEFS[i].id))n++;
+            }
+            return n||1;
         }
-        function isChecked(group,id){
-            var state=loadFilterState();
-            if(!state[group]||typeof state[group][id]==='undefined')return true;
-            return !!state[group][id];
+        function renderColumnFilters(){
+            var h='';
+            for(var i=0;i<COLUMN_DEFS.length;i++){
+                var id=COLUMN_DEFS[i].id;
+                var checked=isChecked('columns',id)?' checked':'';
+                h+='<label><input type="checkbox" class="api-filter-cb" data-group="columns" data-id="'+esc(id)+'"'+checked+'>'
+                    +'<span>'+esc(COLUMN_DEFS[i].label)+'</span></label>';
+            }
+            colsBox.innerHTML=h;
         }
         function renderFilterList(box,group,items){
             var h='';
@@ -281,7 +388,7 @@ if (isset($_GET['action'])) {
             if(op && !isChecked('operations',op))return false;
             return true;
         }
-        function loadSettings(){
+        function loadSettings(done){
             fetch('api_logs.php?action=get_settings')
             .then(function(r){return r.json()})
             .then(function(d){
@@ -292,13 +399,22 @@ if (isset($_GET['action'])) {
                     stBlock.className='api-status api-status--off';
                     stText.textContent='Обмен с 1С выключен';
                 }
+                applyPrefs(d.prefs||{});
+                renderColumnFilters();
+                applyColumnVisibility();
+                if(done)done();
             })
-            .catch(function(){stText.textContent='Ошибка загрузки настроек'});
+            .catch(function(){
+                stText.textContent='Ошибка загрузки настроек';
+                if(done)done();
+            });
         }
         function renderRows(){
+            var cols=visibleColCount();
             if(!lastEntries.length){
-                body.innerHTML='<tr><td colspan="12" class="api-empty">Записей пока нет. Они появятся, когда парсер обратится к 1С или поставщику.</td></tr>';
+                body.innerHTML='<tr><td colspan="'+cols+'" class="api-empty">Записей пока нет. Они появятся, когда парсер обратится к 1С или поставщику.</td></tr>';
                 count.textContent='0 записей';
+                applyColumnVisibility();
                 return;
             }
             var doneMap=loadDoneMap();
@@ -323,25 +439,26 @@ if (isset($_GET['action'])) {
                 }
                 var fileName=e.file||e.json_file||'';
                 h+='<tr class="'+rowCls.trim()+'" data-key="'+esc(key)+'">'
-                    +'<td style="white-space:nowrap">'+esc(e.timestamp)+'</td>'
-                    +'<td>'+esc(e.direction_label||'')+'</td>'
-                    +'<td>'+esc(e.peer_name||e.peer||'')+'</td>'
-                    +'<td>'+esc(e.transport_label||e.transport||'')+'</td>'
-                    +'<td>'+esc(e.operation_label||e.operation||'')+'</td>'
-                    +'<td><span class="api-badge '+badgeCls(e.status)+'">'+esc(e.status_label||e.status||'')+'</span></td>'
-                    +'<td class="api-http '+httpCls(e.http_code)+'">'+(e.http_code?e.http_code:'—')+'</td>'
-                    +'<td class="api-file" title="'+esc(fileName)+'">'+esc(fileName||'—')+'</td>'
-                    +'<td class="api-msg">'+esc(e.message)+'</td>'
-                    +'<td class="api-tech" title="Нажмите, чтобы раскрыть">'+esc(e.tech||'')+'</td>'
-                    +'<td class="api-resp" title="Нажмите, чтобы раскрыть">'+esc(e.response||'')+'</td>'
-                    +doneCell
+                    +'<td data-col="timestamp" style="white-space:nowrap">'+esc(e.timestamp)+'</td>'
+                    +'<td data-col="direction">'+esc(e.direction_label||'')+'</td>'
+                    +'<td data-col="peer">'+esc(e.peer_name||e.peer||'')+'</td>'
+                    +'<td data-col="transport">'+esc(e.transport_label||e.transport||'')+'</td>'
+                    +'<td data-col="operation">'+esc(e.operation_label||e.operation||'')+'</td>'
+                    +'<td data-col="status"><span class="api-badge '+badgeCls(e.status)+'">'+esc(e.status_label||e.status||'')+'</span></td>'
+                    +'<td data-col="http" class="api-http '+httpCls(e.http_code)+'">'+(e.http_code?e.http_code:'—')+'</td>'
+                    +'<td data-col="file" class="api-file" title="'+esc(fileName)+'">'+esc(fileName||'—')+'</td>'
+                    +'<td data-col="message" class="api-msg">'+esc(e.message)+'</td>'
+                    +'<td data-col="tech" class="api-tech" title="Нажмите, чтобы раскрыть">'+esc(e.tech||'')+'</td>'
+                    +'<td data-col="response" class="api-resp" title="Нажмите, чтобы раскрыть">'+esc(e.response||'')+'</td>'
+                    +doneCell.replace('<td class="api-done">','<td class="api-done" data-col="done">')
                     +'</tr>';
             }
             if(!shown){
-                body.innerHTML='<tr><td colspan="12" class="api-empty">По выбранным галкам записей нет.</td></tr>';
+                body.innerHTML='<tr><td colspan="'+cols+'" class="api-empty">По выбранным галкам записей нет.</td></tr>';
             }else{
                 body.innerHTML=h;
             }
+            applyColumnVisibility();
             count.textContent='показано '+shown+' из '+lastEntries.length;
         }
         function loadLogs(){
@@ -353,7 +470,7 @@ if (isset($_GET['action'])) {
                 renderRows();
             })
             .catch(function(err){
-                body.innerHTML='<tr><td colspan="12" class="api-empty">Ошибка: '+esc(err.message)+'</td></tr>';
+                body.innerHTML='<tr><td colspan="'+visibleColCount()+'" class="api-empty">Ошибка: '+esc(err.message)+'</td></tr>';
             });
         }
         document.getElementById('api-filters').addEventListener('change',function(ev){
@@ -362,11 +479,14 @@ if (isset($_GET['action'])) {
             var group=t.getAttribute('data-group')||'';
             var id=t.getAttribute('data-id')||'';
             if(!group||!id)return;
-            var state=loadFilterState();
-            if(!state[group])state[group]={};
-            state[group][id]=!!t.checked;
-            saveFilterState(state);
-            renderRows();
+            prefs[group]=asMap(prefs[group]);
+            prefs[group][id]=!!t.checked;
+            savePrefs();
+            if(group==='columns'){
+                applyColumnVisibility();
+            }else{
+                renderRows();
+            }
         });
         body.addEventListener('click',function(ev){
             var t=ev.target;
@@ -396,8 +516,7 @@ if (isset($_GET['action'])) {
             if(!confirm('Очистить журнал внешних обращений?'))return;
             fetch('api_logs.php?action=clear_logs').then(function(r){return r.json()}).then(function(){loadLogs()});
         });
-        loadSettings();
-        loadLogs();
+        loadSettings(function(){ loadLogs(); });
         setInterval(loadLogs,10000);
     })();
     </script>

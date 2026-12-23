@@ -1441,6 +1441,7 @@ if (!is_string($appVersion) || $appVersion === '') {
                     <a href="index.php" class="nav__link">Панель управления</a>
                     <a href="data.php" class="nav__link">Обработанные заказы</a>
                     <a href="api_logs.php" class="nav__link">Логи API</a>
+                    <a href="setup.php" class="nav__link">Настройки</a>
                     <a href="test.php" class="nav__link nav__link--active">Тесты</a>
                 </nav>
             </div>

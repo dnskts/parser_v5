@@ -102,6 +102,15 @@ class SettingsStore
         if (array_key_exists('tab_order', $settings)) {
             $out['tab_order'] = $settings['tab_order'];
         }
+        if (array_key_exists('api_logs_peers', $settings)) {
+            $out['api_logs_peers'] = $settings['api_logs_peers'];
+        }
+        if (array_key_exists('api_logs_operations', $settings)) {
+            $out['api_logs_operations'] = $settings['api_logs_operations'];
+        }
+        if (array_key_exists('api_logs_columns', $settings)) {
+            $out['api_logs_columns'] = $settings['api_logs_columns'];
+        }
 
         if (isset($settings['setup']['suppliers']) && is_array($settings['setup']['suppliers'])) {
             $out['setup'] = array('suppliers' => $settings['setup']['suppliers']);
