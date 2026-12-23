@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-12-23
-**Обновлено после:** выкладка 2.7 (логи API: проверка 1С, ответ, колонки, настройки)
+**Обновлено после:** выкладка 2.8 (полное отключение обмена с поставщиком)
 
 ---
 
@@ -778,7 +778,7 @@ formatAgent() — антидубль (V5): CODE===NAME → одно значен
 Содержимое:
 - Кнопки «📚 Загрузить справочники» (выбор .txt с диска) и «Из папки на сервере» + дата references.last_import; рядом лимиты PHP upload/post
 - Кнопки выгрузки на ПК: «Скачать данные (ZIP)» (refs, текущие settings после слияния base+local, json/json_api, последние 100 input) и «Полный клон (ZIP)» (+весь input + logs). В архиве `config/settings.json` — то, что реально работает на сервере; `settings.local.json` кладётся рядом, если есть. Распаковать в корень parser_v5
-- Карточки поставщиков из ParserManager с галками «Продажи / Возвраты / Обмены» и кнопкой «Сохранить»
+- Карточки поставщиков из ParserManager: галка «Обмен с поставщиком» (полное отключение SFTP/API/webhook/разбора/отправки) и галки «Продажи / Возвраты / Обмены», кнопка «Сохранить»
 - Секция «Диагностика»: кнопка «Проверить» (не при открытии страницы) — доступность API 1С (HEAD), SFTP, SmartTravel PULL и пробная запись в config/, logs/, json/, json_api/, input/moyagent/, input/smarttravel/, references/, references/import/. Заказ в 1С не отправляется. Итог пишется в app.log: `Setup: диагностика — OK: N, FAIL: M, SKIP: K`
 - Окно «Журнал настроек»: строки app.log по теме настроек (импорт справочников, сохранение галок, пропуски отправки, предупреждения справочников), опрос раз в 3 с, кнопка «Обновить», подгрузка истории при прокрутке вверх
 Каждое изменение галки пишется отдельной строкой: `Setup: «SmartTravel» — «Продажи» - заказы этого типа в 1С не отправляются` (без формулировок «снята/поставлена галка»; сохранение без изменений — «изменений нет»). Такие строки выделены в журнале своим цветом (класс `log-line--setup`, определяется по маркеру `Setup: ` в setup.php и assets/app.js).
@@ -865,6 +865,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-12-23	Setup: галка «Обмен с поставщиком» полностью отключает SFTP/PULL/webhook, разбор файлов и отправку в 1С. Версия 2.8	setup.php, core/SendPolicy.php, process.php, core/Processor.php, webhook.php, config/version.php, README.md
 2026-12-23	Логи API: проверка 1С при тесте/resend, ответ «1С ответила», пункт Настройки в шапке, галки колонок и фильтров в settings.local.json. Версия 2.7	api.php, api_logs.php, core/ApiSender.php, core/ExternalLog.php, core/SettingsStore.php, index.php, data.php, test.php, config/version.php, README.md
 2026-12-23	Логи API: журнал внешних обращений api_ext.log, понятные пояснения, тех. колонка, динамические галки. Версия 2.6	core/ExternalLog.php, api_logs.php, core/ApiSender.php, core/SftpSync.php, core/PullSync.php, webhook.php, config/version.php, README.md
 2026-12-23	HEAD в 1С только если найдены входные файлы; пустой цикл проверки папок 1С не дергает. Интервал проверки файлов 60 с. Версия 2.5	core/Processor.php, config/version.php, README.md
@@ -982,7 +983,7 @@ Processor поддерживает glob(*.xml + *.json) — для XML и JSON �
 Внешние обращения (1С, поставщики, входящие webhook) писать через ExternalLog::write в logs/api_ext.log: понятный message и tech без паролей. Страница api_logs.php не знает список поставщиков заранее
 Retry при отправке в 1С: api.retry_attempts (0 = одна попытка); переотправка через 🔄 в data.php
 app.js обслуживает только index.php; data.php, api_logs.php и setup.php имеют встроенные скрипты
-Отправка в 1С фильтруется SendPolicy (settings.local.json → setup.suppliers поверх base): снятая галка типа услуги = SKIP в api_send.log, парсинг и json/ при этом не меняются. Новый парсер подхватывается автоматически (список от ParserManager, по умолчанию все галки включены) — настройки править не нужно
+Отправка в 1С фильтруется SendPolicy (settings.local.json → setup.suppliers поверх base): снятая галка типа услуги = SKIP в api_send.log, парсинг и json/ при этом не меняются. Галка «Обмен с поставщиком» (`enabled`) полностью отключает SFTP/PULL/webhook, разбор файлов и отправку. Новый парсер подхватывается автоматически (список от ParserManager, по умолчанию все галки включены) — настройки править не нужно
 SFTP встроен в runProcessing(); sftp_sync.php — standalone для отдельного запуска
 ext-curl обязателен (+ поддержка SFTP через libssh2)
 settings.json в git (пароли/API); runtime (last_run, галки, interval, колонки) — в settings.local.json через SettingsStore

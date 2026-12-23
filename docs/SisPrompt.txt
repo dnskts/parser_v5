@@ -34,6 +34,7 @@ process.php и кнопка «Запустить»: runSftpSync() → Processor.
 - Retry 1С: api.retry_attempts (0=без повторов), retry_delay_sec; переотправка через 🔄 в data.php
 - app.js только для index.php; data.php/api_logs.php/setup.php — встроенные скрипты
 - Отправка в 1С фильтруется SendPolicy (settings.setup.suppliers: sale/refund/exchange). Снятая галка → SKIP в api_send.log, парсинг и json/ не меняются. Поставщика нет в настройках (новый парсер) → разрешено всё
+- Setup: галка «Обмен с поставщиком» (`enabled`) полностью отключает SFTP/PULL/webhook, разбор файлов этого поставщика и отправку в 1С
 - Внешние обращения (1С и поставщики) писать через ExternalLog::write в logs/api_ext.log; api_logs.php не хардкодит список поставщиков
 - SFTP встроен в runProcessing(); sftp_sync.php — standalone
 - settings.json: секции api, sftp и setup, модифицируется автоматически

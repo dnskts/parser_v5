@@ -11,7 +11,7 @@
  *
  *   "setup": {
  *       "suppliers": {
- *           "moyagent": { "sale": true, "refund": false, "exchange": true }
+ *           "moyagent": { "enabled": true, "sale": true, "refund": false, "exchange": true }
  *       }
  *   }
  *
@@ -108,6 +108,10 @@ class SendPolicy
      */
     public function isTypeEnabled($folder, $type)
     {
+        if (!$this->isSupplierEnabled($folder)) {
+            return false;
+        }
+
         if (!isset($this->suppliers[$folder]) || !is_array($this->suppliers[$folder])) {
             return true;
         }
@@ -120,6 +124,24 @@ class SendPolicy
     }
 
     /**
+     * Включён ли обмен с поставщиком целиком.
+     * Нет ключа enabled — считаем включённым (как до доработки).
+     *
+     * @param string $folder — папка поставщика
+     * @return bool
+     */
+    public function isSupplierEnabled($folder)
+    {
+        if (!isset($this->suppliers[$folder]) || !is_array($this->suppliers[$folder])) {
+            return true;
+        }
+        if (!isset($this->suppliers[$folder]['enabled'])) {
+            return true;
+        }
+        return (bool)$this->suppliers[$folder]['enabled'];
+    }
+
+    /**
      * Галки поставщика с подставленными значениями по умолчанию.
      * Используется страницей setup.php для отрисовки чекбоксов.
      *
@@ -128,9 +150,16 @@ class SendPolicy
      */
     public function getSupplierFlags($folder)
     {
-        $flags = array();
+        $flags = array('enabled' => $this->isSupplierEnabled($folder));
         foreach (self::getTypes() as $type) {
-            $flags[$type] = $this->isTypeEnabled($folder, $type);
+            // Для карточки Setup показываем сохранённые типы даже если обмен выключен
+            if (!isset($this->suppliers[$folder]) || !is_array($this->suppliers[$folder])) {
+                $flags[$type] = true;
+            } elseif (!isset($this->suppliers[$folder][$type])) {
+                $flags[$type] = true;
+            } else {
+                $flags[$type] = (bool)$this->suppliers[$folder][$type];
+            }
         }
         return $flags;
     }
@@ -149,6 +178,13 @@ class SendPolicy
     public function checkOrder($folder, $orderData)
     {
         $result = array('allowed' => true, 'blocked_type' => '', 'blocked_status' => '');
+
+        if ($folder !== '' && !$this->isSupplierEnabled($folder)) {
+            $result['allowed'] = false;
+            $result['blocked_type'] = 'enabled';
+            $result['blocked_status'] = 'обмен с поставщиком выключен';
+            return $result;
+        }
 
         if ($folder === ''
             || !is_array($orderData)
@@ -227,7 +263,9 @@ class SendPolicy
                 ? $rawSuppliers[$folder]
                 : array();
 
-            $row = array();
+            $row = array(
+                'enabled' => isset($flags['enabled']) ? (bool)$flags['enabled'] : true
+            );
             foreach (self::getTypes() as $type) {
                 // Интерфейс присылает все три ключа; отсутствующий считаем включённым
                 $row[$type] = isset($flags[$type]) ? (bool)$flags[$type] : true;

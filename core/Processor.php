@@ -137,6 +137,10 @@ class Processor
         // Сначала ищем файлы. В 1С ходим только если что-то нашлось.
         $jobs = array();
         foreach ($folders as $folder) {
+            if (!$this->sendPolicy->isSupplierEnabled($folder)) {
+                continue;
+            }
+
             $supplierDir = $this->inputDir . DIRECTORY_SEPARATOR . $folder;
 
             if (!is_dir($supplierDir)) {
@@ -322,6 +326,10 @@ class Processor
         $result = array('processed' => 0, 'errors' => 0, 'json_files' => array());
         $fileName = basename($filePath);
         $supplierDir = $this->inputDir . DIRECTORY_SEPARATOR . $folder;
+
+        if (!$this->sendPolicy->isSupplierEnabled($folder)) {
+            return $result;
+        }
 
         $this->ensureSubfolders($supplierDir);
 

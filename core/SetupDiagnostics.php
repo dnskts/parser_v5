@@ -132,6 +132,14 @@ class SetupDiagnostics
             return $this->row('sftp', 'SFTP Мой агент', 'skip', 0, 'выключено');
         }
 
+        require_once __DIR__ . '/SendPolicy.php';
+        require_once __DIR__ . '/ExternalLog.php';
+        $sftpFolder = ExternalLog::peerFromLocalPath(isset($sftp['local_path']) ? $sftp['local_path'] : '');
+        $sftpPolicy = new SendPolicy(isset($settings['setup']) ? $settings['setup'] : array());
+        if (!$sftpPolicy->isSupplierEnabled($sftpFolder)) {
+            return $this->row('sftp', 'SFTP Мой агент', 'skip', 0, 'обмен с поставщиком выключен');
+        }
+
         $host = isset($sftp['host']) ? trim((string)$sftp['host']) : '';
         $port = isset($sftp['port']) ? (int)$sftp['port'] : 22;
         $target = ($host !== '' ? $host : 'хост не задан') . ':' . $port;
@@ -165,6 +173,12 @@ class SetupDiagnostics
 
         if (empty($smart['enabled']) || $mode !== 'pull' || $url === '') {
             return $this->row('smarttravel', 'SmartTravel PULL', 'skip', 0, 'выключено, режим не pull или URL пуст');
+        }
+
+        require_once __DIR__ . '/SendPolicy.php';
+        $pullPolicy = new SendPolicy(isset($settings['setup']) ? $settings['setup'] : array());
+        if (!$pullPolicy->isSupplierEnabled('smarttravel')) {
+            return $this->row('smarttravel', 'SmartTravel PULL', 'skip', 0, 'обмен с поставщиком выключен');
         }
 
         $started = microtime(true);

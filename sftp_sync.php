@@ -54,6 +54,16 @@ if (isset($sftpConfig['enabled']) && $sftpConfig['enabled'] === false) {
     exit(0);
 }
 
+require_once BASE_DIR . '/core/SendPolicy.php';
+require_once BASE_DIR . '/core/ExternalLog.php';
+$sftpFolder = ExternalLog::peerFromLocalPath(
+    isset($sftpConfig['local_path']) ? $sftpConfig['local_path'] : ''
+);
+$sftpPolicy = new SendPolicy(isset($allSettings['setup']) ? $allSettings['setup'] : array());
+if (!$sftpPolicy->isSupplierEnabled($sftpFolder)) {
+    exit(0);
+}
+
 // Преобразуем относительный local_path в абсолютный
 if (isset($sftpConfig['local_path']) && strpos($sftpConfig['local_path'], '/') !== 0) {
     $sftpConfig['local_path'] = BASE_DIR . '/' . $sftpConfig['local_path'];

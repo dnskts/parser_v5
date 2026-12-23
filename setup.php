@@ -199,9 +199,9 @@ $isAuthorized = !empty($_SESSION['setup_auth']);
                 </div>
             </div>
             <p class="setup__hint">
-                Снятая галка — заказы этого типа услуги в 1С не отправляются.
-                Разбор файлов, JSON в json/ и json_api/ и перенос в Processed/ работают всегда.
-                Пропущенные отправки видны в логах API со статусом SKIP.
+                «Обмен с поставщиком» выключает всё: загрузку файлов, запросы по API и отправку в 1С.
+                Снятая галка типа услуги — заказы этого типа в 1С не отправляются, разбор файлов при этом продолжается.
+                Пропущенные отправки видны в логах API.
             </p>
             <div id="setup-suppliers" class="setup__grid">
                 <p class="logs__placeholder">Загрузка настроек...</p>
@@ -520,6 +520,16 @@ $isAuthorized = !empty($_SESSION['setup_auth']);
                 folder.className = 'setup__folder';
                 folder.textContent = supplier.folder;
                 card.appendChild(folder);
+
+                var enabledLabel = document.createElement('label');
+                enabledLabel.className = 'setup__flag setup__flag--master';
+                var enabledBox = document.createElement('input');
+                enabledBox.type = 'checkbox';
+                enabledBox.setAttribute('data-type', 'enabled');
+                enabledBox.checked = !(supplier.flags && supplier.flags.enabled === false);
+                enabledLabel.appendChild(enabledBox);
+                enabledLabel.appendChild(document.createTextNode('Обмен с поставщиком'));
+                card.appendChild(enabledLabel);
 
                 var flags = document.createElement('div');
                 flags.className = 'setup__flags';

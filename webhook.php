@@ -132,6 +132,16 @@ require_once BASE_DIR . '/core/SettingsStore.php';
 $configFile = BASE_DIR . '/config/settings.json';
 $settings = SettingsStore::load($configFile);
 
+require_once BASE_DIR . '/core/SendPolicy.php';
+$webhookPolicy = new SendPolicy(isset($settings['setup']) ? $settings['setup'] : array());
+if (!$webhookPolicy->isSupplierEnabled($supplier)) {
+    http_response_code(403);
+    webhookLog('INFO', "Обмен с поставщиком {$supplier} выключен в настройках");
+    webhookExternalLog($supplier, 'SKIP', 403, 'Входящие данные не приняты: обмен с этим поставщиком выключен');
+    echo json_encode(array('status' => 'error', 'message' => 'Обмен с поставщиком выключен'), JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 // Проверяем Basic Auth (если включено для данного поставщика)
 $supplierSettings = isset($settings[$supplier]) ? $settings[$supplier] : array();
 $webhookSettings = isset($supplierSettings['webhook']) ? $supplierSettings['webhook'] : array();

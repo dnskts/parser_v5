@@ -45,6 +45,8 @@ require_once BASE_DIR . '/core/Processor.php';
 require_once BASE_DIR . '/core/SftpSync.php';
 require_once BASE_DIR . '/core/PullSync.php';
 require_once BASE_DIR . '/core/ReferenceManager.php';
+require_once BASE_DIR . '/core/SendPolicy.php';
+require_once BASE_DIR . '/core/ExternalLog.php';
 
 /**
  * SFTP-синхронизация: загрузка XML с сервера поставщика в input/.
@@ -72,6 +74,14 @@ function runSftpSync($force = false)
 
     $sftpConfig = $allSettings['sftp'];
     if (isset($sftpConfig['enabled']) && $sftpConfig['enabled'] === false) {
+        return array_merge($default, array('skipped' => true));
+    }
+
+    $sftpFolder = ExternalLog::peerFromLocalPath(
+        isset($sftpConfig['local_path']) ? $sftpConfig['local_path'] : ''
+    );
+    $sftpPolicy = new SendPolicy(isset($allSettings['setup']) ? $allSettings['setup'] : array());
+    if (!$sftpPolicy->isSupplierEnabled($sftpFolder)) {
         return array_merge($default, array('skipped' => true));
     }
 
@@ -130,6 +140,11 @@ function runPullSync($force = false)
 
     $stConfig = $allSettings['smarttravel'];
     if (isset($stConfig['enabled']) && $stConfig['enabled'] === false) {
+        return array_merge($default, array('skipped' => true));
+    }
+
+    $pullPolicy = new SendPolicy(isset($allSettings['setup']) ? $allSettings['setup'] : array());
+    if (!$pullPolicy->isSupplierEnabled('smarttravel')) {
         return array_merge($default, array('skipped' => true));
     }
 

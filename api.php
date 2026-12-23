@@ -938,6 +938,13 @@ switch ($action) {
                         continue;
                     }
 
+                    if ($changedType === 'enabled') {
+                        $setupChanges[] = $isEnabled
+                            ? "Setup: «{$supplierTitle}» — обмен с поставщиком включён"
+                            : "Setup: «{$supplierTitle}» — обмен с поставщиком выключен, запросов к нему больше нет";
+                        continue;
+                    }
+
                     $typeTitle = isset($setupTypeLabels[$changedType])
                         ? $setupTypeLabels[$changedType]
                         : $changedType;
