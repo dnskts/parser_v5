@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-12-23
-**Обновлено после:** выкладка 2.5 (HEAD в 1С только при найденных файлах)
+**Обновлено после:** выкладка 2.6 (логи API: внешние обращения и фильтры)
 
 ---
 
@@ -67,6 +67,7 @@ parser_v5/
 ├── core/
 │   ├── SettingsStore.php     — load/merge settings.json + settings.local.json; saveLocalPatch; миграция runtime при первом load
 │   ├── ApiSender.php         — HTTP POST в 1С, Basic Auth, prepareForApi (плоские UID), лог в api_send.log, getLatestStatusByJsonFile()
+│   ├── ExternalLog.php       — журнал внешних обращений logs/api_ext.log: 1С, поставщики, входящие; страница «Логи API»
 │   ├── Logger.php            — app.log (INFO/WARNING/ERROR/SUCCESS), ротация 5МБ→.old
 │   ├── ParserInterface.php   — контракт: getSupplierFolder(), getSupplierName(), parse()
 │   ├── ParserManager.php     — auto-discovery: сканирует parsers/.php, рефлексия
@@ -90,7 +91,7 @@ parser_v5/
 ├── input/{supplier}/         — XML/JSON (подпапки Processed/, Error/). Поставщики: moyagent, smarttravel, demo_hotel
 ├── json/                     — результаты после enrich() ({folder}_{name}_{Ymd_His}.json), источник таблицы data.php; в git только .gitkeep
 ├── json_api/                 — те же имена файлов, но payload ровно в том виде, в каком уходит в 1С (после prepareForApi()); в git только .gitkeep
-├── logs/                     — app.log + api_send.log + sftp_sync.log + pull_sync.log + webhook.log
+├── logs/                     — app.log + api_send.log + api_ext.log + sftp_sync.log + pull_sync.log + webhook.log
 ├── tests/fixtures/           — 7 XML + 1 JSON фикстура для MoyAgent и SmartTravel
 ├── index.php                 — панель управления (app.js, AJAX)
 ├── data.php                  — таблица заказов: вкладки по парсерам, data_rows, «Загрузить ещё», 71 колонка (🔄 + 1С ✓/✗ + данные); дата references.last_import
@@ -761,7 +762,12 @@ formatAgent() — антидубль (V5): CODE===NAME → одно значен
 26…70	остальные поля продукта/платежей/возврата/контактов	см. thead в data.php (индексы сдвинуты +1 после вставки колонки «1С»)
 9.3. api_logs.php — Логи API
 Двухрежимная: HTML-страница + AJAX к самой себе
-Читает logs/api_send.log (JSON Lines)
+Читает logs/api_ext.log (внешние обращения: 1С и поставщики) и старые записи api_send.log для истории
+Колонки универсальные: дата, куда, кто, способ связи, что сделали, результат, код ответа, файл, что произошло, тех. информация, ответ сервера
+Галки «Кто» и «Что сделали» строятся из ParserManager и журнала, без списка конкретных поставщиков
+Пояснения обычным языком; тех. колонка — коды, адрес без пароля, HTTP, errno, длительность
+Внутренние вызовы api.php (run, settings, опрос журнала) сюда не пишутся
+Новый внешний обмен обязан вызвать ExternalLog::write — страница логов не меняется
 Не использует app.js — встроенные скрипты
 9.3.1. setup.php — Настройки (под паролем)
 Вход по паролю из settings.json (setup.password = 95123), сессия PHP ($_SESSION['setup_auth']), ссылка «Выйти из настроек».
@@ -856,6 +862,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-12-23	Логи API: журнал внешних обращений api_ext.log, понятные пояснения, тех. колонка, динамические галки. Версия 2.6	core/ExternalLog.php, api_logs.php, core/ApiSender.php, core/SftpSync.php, core/PullSync.php, webhook.php, config/version.php, README.md
 2026-12-23	HEAD в 1С только если найдены входные файлы; пустой цикл проверки папок 1С не дергает. Интервал проверки файлов 60 с. Версия 2.5	core/Processor.php, config/version.php, README.md
 2026-11-30	На index.php справа: «Справочники от {last_import}» рядом с ⚙	index.php, assets/style.css
 2026-11-30	Выкладка 2.3: не пишем «Автосинхронизация справочников отключена»; старые строки скрыты (drop)	process.php, core/Logger.php, config/version.php
@@ -968,6 +975,7 @@ ext-curl обязателен (с поддержкой SFTP/libssh2 для си�
 UUID — только Utils::generateUUID() / generateUUIDFromKey() / orderUID() / productUID(); require core/Utils.php
 ORDER.UID = orderUID(папка_поставщика, INVOICE_NUMBER); PRODUCTS[].UID = productUID(папка, номер_билета) — детерминированно (продажа и возврат одного билета совпадают)
 Processor поддерживает glob(*.xml + *.json) — для XML и JSON поставщиков. HEAD в 1С (`isAvailable`) только если входные файлы найдены; пустой цикл проверки папок 1С не опрашивает
+Внешние обращения (1С, поставщики, входящие webhook) писать через ExternalLog::write в logs/api_ext.log: понятный message и tech без паролей. Страница api_logs.php не знает список поставщиков заранее
 Retry при отправке в 1С: api.retry_attempts (0 = одна попытка); переотправка через 🔄 в data.php
 app.js обслуживает только index.php; data.php, api_logs.php и setup.php имеют встроенные скрипты
 Отправка в 1С фильтруется SendPolicy (settings.local.json → setup.suppliers поверх base): снятая галка типа услуги = SKIP в api_send.log, парсинг и json/ при этом не меняются. Новый парсер подхватывается автоматически (список от ParserManager, по умолчанию все галки включены) — настройки править не нужно

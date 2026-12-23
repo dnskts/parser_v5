@@ -21,6 +21,7 @@
  */
 
 require_once __DIR__ . '/Utils.php';
+require_once __DIR__ . '/ExternalLog.php';
 
 class ApiSender
 {
@@ -42,6 +43,12 @@ class ApiSender
     /** @var string|null Папка json_api/ для payload-копий (null — не сохранять) */
     private $apiJsonDir;
 
+    /** @var ExternalLog Журнал внешних обращений для страницы «Логи API» */
+    private $externalLog;
+
+    /** @var array Тех. поля последнего сетевого запроса к 1С */
+    private $lastTech = array();
+
     /**
      * Создание отправителя.
      *
@@ -60,6 +67,12 @@ class ApiSender
         if ($this->apiJsonDir !== null) {
             Utils::ensureDirectory($this->apiJsonDir);
         }
+
+        $root = defined('BASE_DIR') ? BASE_DIR : dirname(__DIR__);
+        $this->externalLog = new ExternalLog(
+            $root . '/logs/api_ext.log',
+            $root . '/logs/api_send.log'
+        );
     }
 
     /**
@@ -113,6 +126,8 @@ class ApiSender
             return false;
         }
     
+        $safeUrl = ExternalLog::stripUrlAuth(rtrim($url, '/'));
+        $started = microtime(true);
         $ch = curl_init();
         curl_setopt_array($ch, array(
             CURLOPT_URL            => rtrim($url, '/'),
@@ -125,9 +140,29 @@ class ApiSender
         ));
         curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errno = curl_errno($ch);
+        $error = curl_error($ch);
         curl_close($ch);
-    
-        return $httpCode > 0;
+        $ok = ($httpCode > 0);
+
+        $this->externalLog->write(array(
+            'direction' => 'out',
+            'peer'      => '1c',
+            'peer_name' => '1С',
+            'transport' => 'http',
+            'operation' => 'HEAD',
+            'status'    => $ok ? 'OK' : 'ERROR',
+            'http_code' => $httpCode ? (int)$httpCode : null,
+            'message'   => $ok
+                ? 'Проверили, отвечает ли 1С: сервер на связи'
+                : 'Проверили, отвечает ли 1С: сервер не отвечает',
+            'url'       => $safeUrl,
+            'errno'     => $errno,
+            'error'     => $error,
+            'duration'  => microtime(true) - $started
+        ));
+
+        return $ok;
     }
     /**
      * Отправляет JSON заказа в API 1С.
@@ -140,6 +175,7 @@ class ApiSender
      */
     public function send($orderData, $jsonFileName, $sourceXml = '')
     {
+        $this->lastTech = array();
         $enabled = isset($this->config['enabled']) ? (bool)$this->config['enabled'] : false;
 
         if (!$enabled) {
@@ -769,6 +805,7 @@ class ApiSender
     {
         $timeout = isset($this->config['timeout']) ? (int)$this->config['timeout'] : 30;
 
+        $started = microtime(true);
         $ch = curl_init();
         curl_setopt_array($ch, array(
             CURLOPT_URL            => $url,
@@ -792,6 +829,14 @@ class ApiSender
         $error = curl_error($ch);
         $errno = curl_errno($ch);
         curl_close($ch);
+
+        $this->lastTech = array(
+            'url'      => ExternalLog::stripUrlAuth($url),
+            'errno'    => $errno,
+            'error'    => $error,
+            'duration' => microtime(true) - $started,
+            'bytes'    => strlen($jsonBody)
+        );
 
         return array(
             'response'  => $response !== false ? $response : '',
@@ -843,6 +888,7 @@ class ApiSender
      */
     public function logSkipped($jsonFileName, $sourceXml, $message)
     {
+        $this->lastTech = array();
         $this->writeLog('SKIP', $jsonFileName, $sourceXml, null, null, $message);
     }
 
@@ -878,6 +924,80 @@ class ApiSender
             $this->logOwnershipChecked = true;
             Utils::ensureOwnership($this->logFile);
         }
+
+        $this->writeExternalSend($status, $jsonFileName, $sourceXml, $httpCode, $responseBody, $message);
+    }
+
+    /**
+     * Дублирует событие отправки в общий журнал внешних обращений.
+     *
+     * @param string      $status
+     * @param string      $jsonFileName
+     * @param string      $sourceXml
+     * @param int|null    $httpCode
+     * @param string|null $responseBody
+     * @param string      $message
+     * @return void
+     */
+    private function writeExternalSend($status, $jsonFileName, $sourceXml, $httpCode, $responseBody, $message)
+    {
+        $invoice = '';
+        if (preg_match('/#([0-9A-Za-z_-]+)/', (string)$message, $m)) {
+            $invoice = $m[1];
+        }
+        $operation = ($status === 'SKIP') ? 'SKIP' : 'POST';
+        $human = $message;
+        if ($status === 'SEND') {
+            $human = ($invoice !== '')
+                ? ('Отправляем заказ №' . $invoice . ' в 1С')
+                : 'Отправляем заказ в 1С';
+        } elseif ($status === 'OK') {
+            $human = ($invoice !== '')
+                ? ('1С приняла заказ №' . $invoice)
+                : '1С приняла заказ';
+        } elseif ($status === 'SKIP') {
+            if (preg_match('/типа «([^»]+)»/u', (string)$message, $tm)) {
+                $human = 'Заказ в 1С не отправляли: для этого поставщика отключены «' . $tm[1] . '»';
+            } elseif (strpos((string)$message, 'отключена') !== false) {
+                $human = 'Заказ в 1С не отправляли: обмен с 1С выключен в настройках';
+            } else {
+                $human = 'Заказ в 1С не отправляли';
+            }
+        } elseif ($status === 'ERROR') {
+            if ($httpCode === null || (int)$httpCode === 0) {
+                $human = 'Не удалось связаться с 1С: нет ответа или истекло время ожидания';
+            } else {
+                $reason = ($responseBody !== null && $responseBody !== '')
+                    ? $responseBody
+                    : $message;
+                $human = (($invoice !== '')
+                    ? ('1С не приняла заказ №' . $invoice . '. Причина: ')
+                    : '1С не приняла заказ. Причина: ')
+                    . $this->truncate($reason, 400);
+            }
+        }
+
+        $tech = $this->lastTech;
+        $this->externalLog->write(array(
+            'direction'  => 'out',
+            'peer'       => '1c',
+            'peer_name'  => '1С',
+            'transport'  => 'http',
+            'operation'  => $operation,
+            'status'     => $status,
+            'http_code'  => $httpCode,
+            'file'       => $jsonFileName,
+            'json_file'  => $jsonFileName,
+            'source_xml' => $sourceXml,
+            'invoice'    => $invoice,
+            'message'    => $human,
+            'response'   => $responseBody,
+            'url'        => isset($tech['url']) ? $tech['url'] : '',
+            'errno'      => isset($tech['errno']) ? $tech['errno'] : null,
+            'error'      => isset($tech['error']) ? $tech['error'] : '',
+            'duration'   => isset($tech['duration']) ? $tech['duration'] : null,
+            'bytes'      => isset($tech['bytes']) ? $tech['bytes'] : null
+        ));
     }
 
     /**

@@ -22,6 +22,7 @@
  */
 
 require_once __DIR__ . '/Utils.php';
+require_once __DIR__ . '/ExternalLog.php';
 
 class SftpSync
 {
@@ -36,6 +37,15 @@ class SftpSync
 
     /** @var string Базовый URL для SFTP (sftp://user@host:port) */
     private $baseUrl;
+
+    /** @var ExternalLog Журнал внешних обращений */
+    private $externalLog;
+
+    /** @var string Код поставщика для журнала */
+    private $peer;
+
+    /** @var string Имя поставщика для журнала */
+    private $peerName;
 
     /**
      * Конструктор
@@ -67,6 +77,14 @@ class SftpSync
         $port = (int)$this->config['port'];
         $this->baseUrl = 'sftp://' . $this->config['login'] . '@' 
                         . $this->config['host'] . ':' . $port;
+
+        $this->externalLog = ExternalLog::createDefault();
+        $this->peer = isset($this->config['peer']) && $this->config['peer'] !== ''
+            ? (string)$this->config['peer']
+            : ExternalLog::peerFromLocalPath($this->config['local_path']);
+        $this->peerName = isset($this->config['peer_name']) && $this->config['peer_name'] !== ''
+            ? (string)$this->config['peer_name']
+            : $this->peer;
     }
 
     /**
@@ -171,12 +189,31 @@ class SftpSync
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 1);
         curl_setopt($ch, CURLOPT_TIMEOUT, 2);
 
+        $started = microtime(true);
         curl_exec($ch);
         $error = curl_error($ch);
         $errno = curl_errno($ch);
         curl_close($ch);
+        $ok = ($errno === 0);
+        $host = $this->config['host'] . ':' . (int)$this->config['port'];
 
-        return ($errno === 0);
+        $this->externalLog->write(array(
+            'direction' => 'out',
+            'peer'      => $this->peer,
+            'peer_name' => $this->peerName,
+            'transport' => 'sftp',
+            'operation' => 'CONNECT',
+            'status'    => $ok ? 'OK' : 'ERROR',
+            'message'   => $ok
+                ? ('Подключились к серверу поставщика «' . $this->peerName . '»')
+                : ('Не удалось подключиться к серверу поставщика «' . $this->peerName . '»'),
+            'url'       => $host,
+            'errno'     => $errno,
+            'error'     => $error,
+            'duration'  => microtime(true) - $started
+        ));
+
+        return $ok;
     }
 
     /**
@@ -194,17 +231,45 @@ class SftpSync
         // CURLOPT_DIRLISTONLY — получить только имена файлов
         curl_setopt($ch, CURLOPT_DIRLISTONLY, true);
 
+        $started = microtime(true);
         $response = curl_exec($ch);
         $error = curl_error($ch);
         $errno = curl_errno($ch);
         curl_close($ch);
+        $duration = microtime(true) - $started;
+        $host = $this->config['host'] . ':' . (int)$this->config['port'];
 
         if ($errno !== 0) {
             $this->log('ERROR', 'cURL ошибка при листинге: [' . $errno . '] ' . $error);
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $this->peerName,
+                'transport' => 'sftp',
+                'operation' => 'LIST',
+                'status'    => 'ERROR',
+                'message'   => 'Не удалось получить список файлов от поставщика «' . $this->peerName . '»',
+                'url'       => $host,
+                'errno'     => $errno,
+                'error'     => $error,
+                'duration'  => $duration
+            ));
             return false;
         }
 
         if (empty($response)) {
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $this->peerName,
+                'transport' => 'sftp',
+                'operation' => 'LIST',
+                'status'    => 'OK',
+                'message'   => 'Новых файлов нет',
+                'url'       => $host,
+                'duration'  => $duration,
+                'bytes'     => 0
+            ));
             return array();
         }
 
@@ -218,6 +283,22 @@ class SftpSync
                 $xmlFiles[] = $file;
             }
         }
+
+        $count = count($xmlFiles);
+        $this->externalLog->write(array(
+            'direction' => 'out',
+            'peer'      => $this->peer,
+            'peer_name' => $this->peerName,
+            'transport' => 'sftp',
+            'operation' => 'LIST',
+            'status'    => 'OK',
+            'message'   => ($count > 0)
+                ? ('На сервере поставщика «' . $this->peerName . '» найдено файлов: ' . $count)
+                : 'Новых файлов нет',
+            'url'       => $host,
+            'duration'  => $duration,
+            'bytes'     => is_string($response) ? strlen($response) : 0
+        ));
 
         return $xmlFiles;
     }
@@ -244,19 +325,50 @@ class SftpSync
         curl_setopt($ch, CURLOPT_FILE, $fp);
         curl_setopt($ch, CURLOPT_TIMEOUT, 30);
 
+        $started = microtime(true);
         curl_exec($ch);
         $error = curl_error($ch);
         $errno = curl_errno($ch);
         curl_close($ch);
         fclose($fp);
+        $duration = microtime(true) - $started;
+        $host = $this->config['host'] . ':' . (int)$this->config['port'];
 
         if ($errno !== 0) {
             $this->log('ERROR', 'cURL ошибка при скачивании ' . $remoteFileName . ': [' . $errno . '] ' . $error);
             @unlink($localFilePath);
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $this->peerName,
+                'transport' => 'sftp',
+                'operation' => 'DOWNLOAD',
+                'status'    => 'ERROR',
+                'file'      => $remoteFileName,
+                'message'   => 'Не удалось скачать файл ' . $remoteFileName . ' от поставщика «' . $this->peerName . '»',
+                'url'       => $host,
+                'errno'     => $errno,
+                'error'     => $error,
+                'duration'  => $duration
+            ));
             return false;
         }
 
         Utils::ensureOwnership($localFilePath);
+        $size = file_exists($localFilePath) ? filesize($localFilePath) : 0;
+        $this->externalLog->write(array(
+            'direction' => 'out',
+            'peer'      => $this->peer,
+            'peer_name' => $this->peerName,
+            'transport' => 'sftp',
+            'operation' => 'DOWNLOAD',
+            'status'    => 'OK',
+            'file'      => $remoteFileName,
+            'message'   => 'Скачали файл ' . $remoteFileName . ' от поставщика «' . $this->peerName . '»',
+            'url'       => $host,
+            'duration'  => $duration,
+            'bytes'     => $size
+        ));
 
         return true;
     }
@@ -288,15 +400,45 @@ class SftpSync
             'rename "' . $fromPath . '" "' . $toPath . '"'
         ));
 
+        $started = microtime(true);
         curl_exec($ch);
         $error = curl_error($ch);
         $errno = curl_errno($ch);
         curl_close($ch);
+        $duration = microtime(true) - $started;
+        $host = $this->config['host'] . ':' . (int)$this->config['port'];
 
         if ($errno !== 0) {
             $this->log('ERROR', 'cURL ошибка при перемещении ' . $fileName . ': [' . $errno . '] ' . $error);
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $this->peerName,
+                'transport' => 'sftp',
+                'operation' => 'MOVE',
+                'status'    => 'ERROR',
+                'file'      => $fileName,
+                'message'   => 'Не удалось перенести файл ' . $fileName . ' в обработанные на сервере поставщика',
+                'url'       => $host,
+                'errno'     => $errno,
+                'error'     => $error,
+                'duration'  => $duration
+            ));
             return false;
         }
+
+        $this->externalLog->write(array(
+            'direction' => 'out',
+            'peer'      => $this->peer,
+            'peer_name' => $this->peerName,
+            'transport' => 'sftp',
+            'operation' => 'MOVE',
+            'status'    => 'OK',
+            'file'      => $fileName,
+            'message'   => 'На сервере поставщика файл ' . $fileName . ' перенесён в обработанные',
+            'url'       => $host,
+            'duration'  => $duration
+        ));
 
         return true;
     }

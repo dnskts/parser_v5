@@ -10,10 +10,10 @@ core/ — ApiSender(POST 1С, retry при 5xx/таймауте если retry_a
 parsers/ — MoyAgentParser(авиа TKT/REF/RFND/CANX, конъюнкции+скрытые), MoyAgentConstants(справочник), DemoHotelParser(шаблон)
 input/{supplier}/ — XML + Processed/ + Error/
 json/ — результаты JSON
-logs/ — app.log + api_send.log(JSON Lines) + sftp_sync.log
+logs/ — app.log + api_send.log(JSON Lines) + api_ext.log(внешние обращения) + sftp_sync.log
 index.php — панель (два окна журнала: События / Служебные; infinite scroll логов)
 data.php — вкладки по парсерам, загрузка через data_rows + «Загрузить ещё», 60 колонок, resend 🔄, фильтр, сортировка, XLSX
-api_logs.php — логи API (HTML + AJAX; у ERROR галочка «Обработано» — приглушён бейдж; пояснения 1С)
+api_logs.php — журнал внешних обращений 1С и поставщиков (галки фильтров, понятные пояснения, тех. колонка)
 setup.php — настройки под паролем (settings.setup.password): загрузка справочников + галки отправки в 1С по поставщикам + журнал настроек
 api.php — AJAX API (logs/run/settings/clear_logs/clear_json/resend/data_rows/import_references/setup_get/setup_save/setup_logs; logs?offset&limit)
 process.php — pipeline: runSftpSync + Processor (CLI cron + require из api.php)
@@ -34,6 +34,7 @@ process.php и кнопка «Запустить»: runSftpSync() → Processor.
 - Retry 1С: api.retry_attempts (0=без повторов), retry_delay_sec; переотправка через 🔄 в data.php
 - app.js только для index.php; data.php/api_logs.php/setup.php — встроенные скрипты
 - Отправка в 1С фильтруется SendPolicy (settings.setup.suppliers: sale/refund/exchange). Снятая галка → SKIP в api_send.log, парсинг и json/ не меняются. Поставщика нет в настройках (новый парсер) → разрешено всё
+- Внешние обращения (1С и поставщики) писать через ExternalLog::write в logs/api_ext.log; api_logs.php не хардкодит список поставщиков
 - SFTP встроен в runProcessing(); sftp_sync.php — standalone
 - settings.json: секции api, sftp и setup, модифицируется автоматически
 - Все файлы/папки, создаваемые PHP: владелец `ext_kuritsyn`, группа `bitrix`. Использовать `Utils::ensureOwnership()` и `Utils::ensureDirectory()`.

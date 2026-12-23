@@ -28,6 +28,7 @@ require_once BASE_DIR . '/core/Utils.php';
 require_once BASE_DIR . '/core/Logger.php';
 require_once BASE_DIR . '/core/ParserManager.php';
 require_once BASE_DIR . '/core/Processor.php';
+require_once BASE_DIR . '/core/ExternalLog.php';
 
 // Заголовки ответа
 header('Content-Type: application/json; charset=utf-8');
@@ -62,6 +63,53 @@ function webhookLog($level, $message)
     }
 }
 
+/**
+ * Пишет входящее обращение поставщика в общий журнал «Логи API».
+ *
+ * @param string   $supplier
+ * @param string   $status
+ * @param int      $httpCode
+ * @param string   $message
+ * @param string   $fileName
+ * @param int|null $bytes
+ * @return void
+ */
+function webhookExternalLog($supplier, $status, $httpCode, $message, $fileName = '', $bytes = null)
+{
+    $peerName = $supplier;
+    try {
+        $logger = new Logger(BASE_DIR . '/logs/app.log');
+        $pm = new ParserManager(BASE_DIR . '/parsers', $logger);
+        $parser = $pm->getParser($supplier);
+        if ($parser !== null) {
+            $peerName = $parser->getSupplierName();
+        }
+    } catch (Exception $e) {
+        $peerName = $supplier;
+    }
+
+    if ($peerName !== '' && strpos($message, 'Поставщик прислал') === 0) {
+        $message = 'Поставщик «' . $peerName . '» прислал данные, файл сохранён';
+    } elseif ($peerName !== '' && strpos($message, 'Входящие данные') === 0) {
+        $message = $message . ' (поставщик «' . $peerName . '»)';
+    }
+
+    $log = ExternalLog::createDefault();
+    $log->write(array(
+        'direction' => 'in',
+        'peer'      => $supplier !== '' ? $supplier : 'unknown',
+        'peer_name' => $peerName !== '' ? $peerName : 'неизвестный поставщик',
+        'transport' => 'webhook',
+        'operation' => 'RECEIVE',
+        'status'    => $status,
+        'http_code' => $httpCode,
+        'file'      => $fileName,
+        'message'   => $message,
+        'url'       => 'webhook.php?supplier=' . $supplier,
+        'bytes'     => $bytes
+    ));
+}
+
 // Только POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -74,6 +122,7 @@ $supplier = isset($_GET['supplier']) ? trim($_GET['supplier']) : '';
 if (empty($supplier)) {
     http_response_code(400);
     webhookLog('ERROR', 'Не указан параметр supplier');
+    webhookExternalLog('', 'ERROR', 400, 'Входящие данные отклонены: не указан поставщик');
     echo json_encode(array('status' => 'error', 'message' => 'Не указан параметр supplier'), JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -109,6 +158,7 @@ if (!empty($webhookSettings['basic_auth_enabled'])) {
         http_response_code(401);
         header('WWW-Authenticate: Basic realm="Webhook"');
         webhookLog('ERROR', "Неверная авторизация для supplier={$supplier}");
+        webhookExternalLog($supplier, 'ERROR', 401, 'Входящие данные отклонены: неверный логин или пароль');
         echo json_encode(array('status' => 'error', 'message' => 'Unauthorized'), JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -119,6 +169,7 @@ $rawBody = file_get_contents('php://input');
 if (empty($rawBody)) {
     http_response_code(400);
     webhookLog('ERROR', "Пустое тело запроса, supplier={$supplier}");
+    webhookExternalLog($supplier, 'ERROR', 400, 'Входящие данные отклонены: пустой или повреждённый файл');
     echo json_encode(array('status' => 'error', 'message' => 'Пустое тело запроса'), JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -128,6 +179,7 @@ $bodyData = json_decode($rawBody, true);
 if (!is_array($bodyData)) {
     http_response_code(400);
     webhookLog('ERROR', "Невалидный JSON, supplier={$supplier}");
+    webhookExternalLog($supplier, 'ERROR', 400, 'Входящие данные отклонены: пустой или повреждённый файл', '', strlen($rawBody));
     echo json_encode(array('status' => 'error', 'message' => 'Невалидный JSON'), JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -146,6 +198,7 @@ $written = file_put_contents($filePath, $jsonContent, LOCK_EX);
 if ($written === false) {
     http_response_code(500);
     webhookLog('ERROR', "Не удалось сохранить файл: {$filePath}");
+    webhookExternalLog($supplier, 'ERROR', 500, 'Поставщик прислал данные, но файл сохранить не удалось');
     echo json_encode(array('status' => 'error', 'message' => 'Ошибка сохранения файла'), JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -154,6 +207,14 @@ Utils::ensureOwnership($filePath);
 
 $sizeKb = round($written / 1024, 1);
 webhookLog('INFO', "Принят webhook: supplier={$supplier}, файл={$fileName} ({$sizeKb} KB)");
+webhookExternalLog(
+    $supplier,
+    'OK',
+    200,
+    'Поставщик прислал данные, файл сохранён',
+    $fileName,
+    $written
+);
 
 // Немедленная обработка через Processor
 $processed = false;

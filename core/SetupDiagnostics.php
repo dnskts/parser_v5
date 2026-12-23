@@ -12,6 +12,7 @@
 require_once __DIR__ . '/Utils.php';
 require_once __DIR__ . '/ApiSender.php';
 require_once __DIR__ . '/SftpSync.php';
+require_once __DIR__ . '/ExternalLog.php';
 
 class SetupDiagnostics
 {
@@ -180,7 +181,21 @@ class SetupDiagnostics
 
         $httpCode = isset($result['http_code']) ? (int)$result['http_code'] : 0;
         $host = $this->shortHost($url);
+        $peer = 'smarttravel';
+        $ext = ExternalLog::createDefault();
         if ($httpCode > 0) {
+            $ext->write(array(
+                'direction' => 'out',
+                'peer'      => $peer,
+                'peer_name' => $peer,
+                'transport' => 'http',
+                'operation' => 'GET',
+                'status'    => 'OK',
+                'http_code' => $httpCode,
+                'message'   => 'Запросили данные у поставщика «' . $peer . '»: получили ответ',
+                'url'       => ExternalLog::stripUrlAuth($url),
+                'duration'  => $ms / 1000
+            ));
             return $this->row(
                 'smarttravel',
                 'SmartTravel PULL',
@@ -193,6 +208,19 @@ class SetupDiagnostics
         $error = isset($result['error']) && $result['error'] !== ''
             ? $result['error']
             : 'нет ответа';
+        $ext->write(array(
+            'direction' => 'out',
+            'peer'      => $peer,
+            'peer_name' => $peer,
+            'transport' => 'http',
+            'operation' => 'GET',
+            'status'    => 'ERROR',
+            'http_code' => $httpCode ? $httpCode : null,
+            'message'   => 'Запросили данные у поставщика «' . $peer . '»: нет ответа',
+            'url'       => ExternalLog::stripUrlAuth($url),
+            'error'     => $error,
+            'duration'  => $ms / 1000
+        ));
         return $this->row('smarttravel', 'SmartTravel PULL', 'fail', $ms, $error . ' (' . $host . ')');
     }
 

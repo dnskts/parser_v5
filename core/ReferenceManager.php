@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/Utils.php';
+require_once __DIR__ . '/ExternalLog.php';
 
 class ReferenceManager
 {
@@ -498,14 +499,44 @@ class ReferenceManager
             'headers' => array('Accept: application/json')
         ));
 
+        $ext = ExternalLog::createDefault();
+        $safeUrl = ExternalLog::stripUrlAuth($url);
+        $httpCode = isset($result['http_code']) ? (int)$result['http_code'] : 0;
+        $duration = isset($result['duration']) ? $result['duration'] : null;
+
         if ($result['http_code'] !== 200 || $result['error'] !== '') {
             $this->logger->warning("Синхронизация справочника {$type}: ошибка HTTP {$result['http_code']}, {$result['error']}");
+            $ext->write(array(
+                'direction' => 'out',
+                'peer'      => '1c',
+                'peer_name' => '1С',
+                'transport' => 'http',
+                'operation' => 'GET',
+                'status'    => 'ERROR',
+                'http_code' => $httpCode ? $httpCode : null,
+                'message'   => 'Не удалось получить справочник ' . $type . ' из 1С',
+                'url'       => $safeUrl,
+                'error'     => isset($result['error']) ? $result['error'] : '',
+                'duration'  => $duration
+            ));
             return false;
         }
 
         $data = json_decode($result['body'], true);
         if (!is_array($data)) {
             $this->logger->warning("Синхронизация справочника {$type}: невалидный JSON в ответе");
+            $ext->write(array(
+                'direction' => 'out',
+                'peer'      => '1c',
+                'peer_name' => '1С',
+                'transport' => 'http',
+                'operation' => 'GET',
+                'status'    => 'ERROR',
+                'http_code' => $httpCode,
+                'message'   => 'Не удалось получить справочник ' . $type . ' из 1С',
+                'url'       => $safeUrl,
+                'duration'  => $duration
+            ));
             return false;
         }
 
@@ -524,6 +555,20 @@ class ReferenceManager
         unset($this->cache[$type]);
 
         $this->logger->info("Синхронизация справочника {$type}: успешно, записей: " . count($data));
+        $ext->write(array(
+            'direction' => 'out',
+            'peer'      => '1c',
+            'peer_name' => '1С',
+            'transport' => 'http',
+            'operation' => 'GET',
+            'status'    => 'OK',
+            'http_code' => $httpCode,
+            'file'      => $type . '.json',
+            'message'   => 'Запросили у 1С справочник ' . $type . ': получено ' . count($data) . ' записей',
+            'url'       => $safeUrl,
+            'duration'  => $duration,
+            'bytes'     => $written
+        ));
         return true;
     }
 

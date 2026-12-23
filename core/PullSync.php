@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/Utils.php';
+require_once __DIR__ . '/ExternalLog.php';
 
 class PullSync
 {
@@ -29,6 +30,12 @@ class PullSync
     /** @var string Локальная папка для сохранения */
     private $localPath;
 
+    /** @var ExternalLog Журнал внешних обращений */
+    private $externalLog;
+
+    /** @var string Код поставщика */
+    private $peer;
+
     /**
      * @param array  $config   — секция smarttravel из settings.json
      * @param string $logFile  — путь к logs/pull_sync.log
@@ -39,6 +46,8 @@ class PullSync
         $this->config = $config;
         $this->logFile = $logFile;
         $this->localPath = $localPath;
+        $this->externalLog = ExternalLog::createDefault();
+        $this->peer = ExternalLog::peerFromLocalPath($localPath);
     }
 
     /**
@@ -85,9 +94,26 @@ class PullSync
         }
 
         $response = Utils::curlWithProxy($requestUrl, $curlOptions);
+        $peerName = $this->peer;
+        $safeUrl = ExternalLog::stripUrlAuth($requestUrl);
+        $duration = isset($response['duration']) ? $response['duration'] : null;
+        $httpCode = isset($response['http_code']) ? (int)$response['http_code'] : 0;
 
         if (!empty($response['error'])) {
             $this->log('ERROR', 'Ошибка cURL: ' . $response['error']);
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $peerName,
+                'transport' => 'http',
+                'operation' => 'GET',
+                'status'    => 'ERROR',
+                'http_code' => $httpCode ? $httpCode : null,
+                'message'   => 'Запросили данные у поставщика «' . $peerName . '»: нет ответа',
+                'url'       => $safeUrl,
+                'error'     => $response['error'],
+                'duration'  => $duration
+            ));
             $result['errors'] = 1;
             $result['message'] = 'cURL: ' . $response['error'];
             return $result;
@@ -95,6 +121,19 @@ class PullSync
 
         if ($response['http_code'] !== 200) {
             $this->log('ERROR', "HTTP {$response['http_code']}: " . mb_substr($response['body'], 0, 500));
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $peerName,
+                'transport' => 'http',
+                'operation' => 'GET',
+                'status'    => 'ERROR',
+                'http_code' => $httpCode,
+                'message'   => 'Запросили данные у поставщика «' . $peerName . '»: сервер ответил отказом',
+                'response'  => isset($response['body']) ? $response['body'] : '',
+                'url'       => $safeUrl,
+                'duration'  => $duration
+            ));
             $result['errors'] = 1;
             $result['message'] = "HTTP {$response['http_code']}";
             return $result;
@@ -103,6 +142,18 @@ class PullSync
         $data = json_decode($response['body'], true);
         if (!is_array($data) || !isset($data['Orders'])) {
             $this->log('ERROR', 'Ответ не содержит ключ Orders');
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $peerName,
+                'transport' => 'http',
+                'operation' => 'GET',
+                'status'    => 'ERROR',
+                'http_code' => $httpCode,
+                'message'   => 'Запросили данные у поставщика «' . $peerName . '»: ответ в неожиданном формате',
+                'url'       => $safeUrl,
+                'duration'  => $duration
+            ));
             $result['errors'] = 1;
             $result['message'] = 'Нет ключа Orders в ответе';
             return $result;
@@ -111,6 +162,18 @@ class PullSync
         $ordersCount = count($data['Orders']);
         if ($ordersCount === 0) {
             $this->log('INFO', 'Нет новых заказов за период с ' . $dateFrom);
+            $this->externalLog->write(array(
+                'direction' => 'out',
+                'peer'      => $this->peer,
+                'peer_name' => $peerName,
+                'transport' => 'http',
+                'operation' => 'GET',
+                'status'    => 'OK',
+                'http_code' => $httpCode,
+                'message'   => 'Запросили данные у поставщика «' . $peerName . '»: получили ответ, новых заказов нет',
+                'url'       => $safeUrl,
+                'duration'  => $duration
+            ));
             $result['message'] = 'Нет новых заказов';
             return $result;
         }
@@ -132,6 +195,20 @@ class PullSync
 
         $sizeKb = round($written / 1024, 1);
         $this->log('SUCCESS', "Сохранён {$fileName} ({$sizeKb} KB, заказов: {$ordersCount}), время запроса: {$response['duration']}с");
+        $this->externalLog->write(array(
+            'direction' => 'out',
+            'peer'      => $this->peer,
+            'peer_name' => $peerName,
+            'transport' => 'http',
+            'operation' => 'GET',
+            'status'    => 'OK',
+            'http_code' => $httpCode,
+            'file'      => $fileName,
+            'message'   => 'Запросили данные у поставщика «' . $peerName . '»: получили ответ',
+            'url'       => $safeUrl,
+            'duration'  => $duration,
+            'bytes'     => $written
+        ));
 
         $result['downloaded'] = 1;
         $result['files'] = array($fileName);
