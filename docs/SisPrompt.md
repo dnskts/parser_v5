@@ -43,7 +43,7 @@ process.php и кнопка «Запустить»: runSftpSync() → Processor.
 - EMD без номера и суммой 0 пропускаются
 - Пассажир: PASSENGER_BIRTH_DATE, PASSENGER_GENDER, PASSENGER_DOC_TYPE, PASSENGER_DOC_NUMBER
 - PHP: строковые ключи "0"→0; при сравнении — (string)
-- ApiSender.isAvailable(): HEAD 2с, кеш на цикл
+- ApiSender.isAvailable(): HEAD 2с только если найдены входные файлы (или webhook разобрал заказ); пустой цикл 1С не опрашивает; кеш на цикл
 - Фикстуры: имена по ord_id (125358843227, 125359052102 и т.д.)
 - input/, json/ в .gitignore
 - SFTP-путь ~/remote_path/. Перемещение: SFTP→Processed (SftpSync) + локально→Processed/Error (Processor)

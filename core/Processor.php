@@ -133,39 +133,26 @@ class Processor
                 'total' => 0
             );
         }
-        
-        $apiAvailable = $this->apiSender->isAvailable();
-        if (!$apiAvailable) {
-            $this->logger->info('API 1С недоступен — отправка пропущена');
-        }
 
-        // Обходим папку каждого поставщика
+        // Сначала ищем файлы. В 1С ходим только если что-то нашлось.
+        $jobs = array();
         foreach ($folders as $folder) {
             $supplierDir = $this->inputDir . DIRECTORY_SEPARATOR . $folder;
 
-            // Проверяем, существует ли папка поставщика
             if (!is_dir($supplierDir)) {
                 $this->logger->warning("Папка поставщика не найдена: {$supplierDir}");
                 continue;
             }
 
-            // Создаём подпапки Processed и Error, если их нет
             $this->ensureSubfolders($supplierDir);
 
-            // Получаем парсер для этого поставщика
             $parser = $this->parserManager->getParser($folder);
             if ($parser === null) {
                 $this->logger->error("Парсер для папки '{$folder}' не найден");
                 continue;
             }
 
-            // Ищем все файлы в папке поставщика (XML + JSON, только в корне)
-            $xmlFiles = glob($supplierDir . DIRECTORY_SEPARATOR . '*.xml');
-            $jsonInputFiles = glob($supplierDir . DIRECTORY_SEPARATOR . '*.json');
-            $allInputFiles = array_merge(
-                is_array($xmlFiles) ? $xmlFiles : array(),
-                is_array($jsonInputFiles) ? $jsonInputFiles : array()
-            );
+            $allInputFiles = $this->listInputFiles($supplierDir);
 
             // Пустая папка — молча пропускаем (в журнал не пишем)
             if (empty($allInputFiles)) {
@@ -176,6 +163,28 @@ class Processor
                 "Поставщик \"{$parser->getSupplierName()}\": найдено "
                 . count($allInputFiles) . " файл(ов)"
             );
+
+            $jobs[] = array(
+                'folder' => $folder,
+                'parser' => $parser,
+                'supplierDir' => $supplierDir,
+                'files' => $allInputFiles
+            );
+        }
+
+        $apiAvailable = false;
+        if (!empty($jobs)) {
+            $apiAvailable = $this->apiSender->isAvailable();
+            if (!$apiAvailable) {
+                $this->logger->info('API 1С недоступен — отправка пропущена');
+            }
+        }
+
+        foreach ($jobs as $job) {
+            $folder = $job['folder'];
+            $parser = $job['parser'];
+            $supplierDir = $job['supplierDir'];
+            $allInputFiles = $job['files'];
 
             // Обрабатываем каждый файл
             foreach ($allInputFiles as $xmlFile) {
@@ -323,8 +332,6 @@ class Processor
             return $result;
         }
 
-        $apiAvailable = $this->apiSender->isAvailable();
-
         try {
             $this->logger->info("Обработка файла (single): {$fileName}");
             $orderData = $parser->parse($filePath);
@@ -336,6 +343,12 @@ class Processor
                     $supplierDir . DIRECTORY_SEPARATOR . 'Processed' . DIRECTORY_SEPARATOR . $fileName
                 );
                 return $result;
+            }
+
+            // Файл разобран в заказ — проверяем 1С перед отправкой
+            $apiAvailable = $this->apiSender->isAvailable();
+            if (!$apiAvailable) {
+                $this->logger->info('API 1С недоступен — отправка пропущена');
             }
 
             if (isset($orderData['UID'])) {
@@ -535,6 +548,22 @@ class Processor
         } else {
             Utils::ensureOwnership($destination);
         }
+    }
+
+    /**
+     * Входные файлы поставщика: XML и JSON в корне папки (без Processed/Error).
+     *
+     * @param string $supplierDir — путь к папке поставщика
+     * @return array
+     */
+    private function listInputFiles($supplierDir)
+    {
+        $xmlFiles = glob($supplierDir . DIRECTORY_SEPARATOR . '*.xml');
+        $jsonInputFiles = glob($supplierDir . DIRECTORY_SEPARATOR . '*.json');
+        return array_merge(
+            is_array($xmlFiles) ? $xmlFiles : array(),
+            is_array($jsonInputFiles) ? $jsonInputFiles : array()
+        );
     }
 
     /**

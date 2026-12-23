@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
-**Последнее обновление:** 2026-11-30
-**Обновлено после:** выкладка 2.4 («Справочники от …» на панели)
+**Последнее обновление:** 2026-12-23
+**Обновлено после:** выкладка 2.5 (HEAD в 1С только при найденных файлах)
 
 ---
 
@@ -188,8 +188,9 @@ sftp_sync.php ─── standalone (CLI + браузер) ─── для ру�
 ### 4.4. Processor.run() — детальная логика
 Проверка интервала: if (!$force && !isIntervalPassed()) → return
 Получение папок: $folders = ParserManager->getRegisteredFolders()
-Проверка API: $apiAvailable = ApiSender->isAvailable() (HEAD, 2с)
-Цикл по папкам → glob("input/$folder/*.xml + *.json") → цикл по файлам:
+Сначала glob("input/$folder/*.xml + *.json") по всем поставщикам
+Если файлов нет — 1С не опрашивается, цикл завершается
+Если файлы есть: $apiAvailable = ApiSender->isAvailable() (HEAD, 2с), затем цикл по файлам:
 try:
 result = $parser->parse(xmlFile)
 refResult = ReferenceManager->enrich(result, $folder, $fileName)
@@ -494,7 +495,7 @@ json
 Профиль UID: references.uid_profile = "prod"|"test" — при test подставляется uid_test из справочника (если задан). В репозитории стоит test; рядом лежит ключ-подсказка _uid_profile_hint.
 SSL: верификация отключена
 7.3. Проверка доступности
-isAvailable() — HEAD-запрос, timeout 2с. Вызывается перед циклом обработки. Результат кешируется на весь цикл.
+isAvailable() — HEAD-запрос, timeout 2с. Вызывается только если во входных папках найдены файлы (или webhook разобрал заказ). Пустой цикл проверки файлов в 1С не ходит. Результат кешируется на весь цикл.
 
 7.4. Логирование
 Каждая отправка → строка в logs/api_send.log (JSON Lines):
@@ -855,6 +856,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-12-23	HEAD в 1С только если найдены входные файлы; пустой цикл проверки папок 1С не дергает. Интервал проверки файлов 60 с. Версия 2.5	core/Processor.php, config/version.php, README.md
 2026-11-30	На index.php справа: «Справочники от {last_import}» рядом с ⚙	index.php, assets/style.css
 2026-11-30	Выкладка 2.3: не пишем «Автосинхронизация справочников отключена»; старые строки скрыты (drop)	process.php, core/Logger.php, config/version.php
 2026-11-30	Выкладка 2.2: логи API/Setup/Служебные; SUCCESS с билет|АК|пассажир; тест-заказ в «Обработка файлов»; модалка Битрикс24; CAPS→вокзал	api.php, data.php, assets/style.css, core/*, config/version.php, README.md
@@ -965,7 +967,7 @@ ext-curl обязателен (с поддержкой SFTP/libssh2 для си�
 Все файлы/папки, создаваемые PHP: владелец `ext_kuritsyn`, группа `bitrix`, права 660 (файлы) / 775 (папки). Использовать `Utils::ensureOwnership()` и `Utils::ensureDirectory()`. chmod выполняется всегда, даже если chown недоступен (под bitrix это норма — доступ даёт общая группа). Неудачи не логируются: под bitrix chown запрещён штатно, и запись об этом засоряла app.log. На Windows ensureOwnership() ничего не делает. Логгеры (Logger, ApiSender, SftpSync, PullSync, webhook.php) вызывают ensureOwnership() на новом файле и один раз за запрос — чтобы права подтянулись и у логов, созданных до этого правила.
 UUID — только Utils::generateUUID() / generateUUIDFromKey() / orderUID() / productUID(); require core/Utils.php
 ORDER.UID = orderUID(папка_поставщика, INVOICE_NUMBER); PRODUCTS[].UID = productUID(папка, номер_билета) — детерминированно (продажа и возврат одного билета совпадают)
-Processor поддерживает glob(*.xml + *.json) — для XML и JSON поставщиков
+Processor поддерживает glob(*.xml + *.json) — для XML и JSON поставщиков. HEAD в 1С (`isAvailable`) только если входные файлы найдены; пустой цикл проверки папок 1С не опрашивает
 Retry при отправке в 1С: api.retry_attempts (0 = одна попытка); переотправка через 🔄 в data.php
 app.js обслуживает только index.php; data.php, api_logs.php и setup.php имеют встроенные скрипты
 Отправка в 1С фильтруется SendPolicy (settings.local.json → setup.suppliers поверх base): снятая галка типа услуги = SKIP в api_send.log, парсинг и json/ при этом не меняются. Новый парсер подхватывается автоматически (список от ParserManager, по умолчанию все галки включены) — настройки править не нужно
