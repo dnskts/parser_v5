@@ -1279,11 +1279,8 @@ a.btn {
     cursor: pointer;
 }
 
-.setup__flag--master {
-    display: flex;
-    margin: 0 0 8px;
-    font-weight: 600;
-    color: #1a1a2e;
+.setup__card .setup__flag {
+    margin-top: 2px;
 }
 
 /* ----------------------------------------------------------

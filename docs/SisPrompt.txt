@@ -6,7 +6,7 @@ PHP 7.0+ (совместим с 8.x), без фреймворков/composer/Б�
 Структура
 config/settings.json — interval, last_run, api{url,login,password,timeout,enabled,retry_attempts,retry_delay_sec}, sftp{...}
 config/sftp_last_run.txt — timestamp последней SFTP-синхронизации
-core/ — ApiSender(POST 1С, retry при 5xx/таймауте если retry_attempts>0, logSkipped→SKIP), Logger, ParserInterface, ParserManager, Processor(лог времени парсинга), SendPolicy(галки отправки по типам услуг), SftpSync, Utils, DataTableHelpers(buildRowsFromJsonFile)
+core/ — ApiSender(POST 1С, retry при 5xx/таймауте если retry_attempts>0, logSkipped→SKIP), Logger, ParserInterface, ParserManager, Processor(лог времени парсинга), SendPolicy(xml_enabled, обмен через API, галки отправки по типам услуг), SftpSync, Utils, DataTableHelpers(buildRowsFromJsonFile)
 parsers/ — MoyAgentParser(авиа TKT/REF/RFND/CANX, конъюнкции+скрытые), MoyAgentConstants(справочник), DemoHotelParser(шаблон)
 input/{supplier}/ — XML + Processed/ + Error/
 json/ — результаты JSON
@@ -34,7 +34,7 @@ process.php и кнопка «Запустить»: runSftpSync() → Processor.
 - Retry 1С: api.retry_attempts (0=без повторов), retry_delay_sec; переотправка через 🔄 в data.php
 - app.js только для index.php; data.php/api_logs.php/setup.php — встроенные скрипты
 - Отправка в 1С фильтруется SendPolicy (settings.setup.suppliers: sale/refund/exchange). Снятая галка → SKIP в api_send.log, парсинг и json/ не меняются. Поставщика нет в настройках (новый парсер) → разрешено всё
-- Setup: галка «Обмен с поставщиком» (`enabled`) полностью отключает SFTP/PULL/webhook, разбор файлов этого поставщика и отправку в 1С
+- Setup: три независимых блока — `xml_enabled` (обработка XML из папки), `enabled` (обмен через API: SFTP/PULL/webhook), sale/refund/exchange (отправка в 1С)
 - Внешние обращения (1С и поставщики) писать через ExternalLog::write в logs/api_ext.log; api_logs.php не хардкодит список поставщиков
 - SFTP встроен в runProcessing(); sftp_sync.php — standalone
 - settings.json: секции api, sftp и setup, модифицируется автоматически

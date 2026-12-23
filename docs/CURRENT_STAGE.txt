@@ -1,7 +1,7 @@
 # XML Parser v5 — Текущее состояние
 
 **Последнее обновление:** 2026-12-23
-**Обновлено после:** выкладка 2.8 (полное отключение обмена с поставщиком)
+**Обновлено после:** Setup — три блока: XML из папки, обмен через API, отправка в 1С. Версия 2.9
 
 ---
 
@@ -72,7 +72,7 @@ parser_v5/
 │   ├── ParserInterface.php   — контракт: getSupplierFolder(), getSupplierName(), parse()
 │   ├── ParserManager.php     — auto-discovery: сканирует parsers/.php, рефлексия
 │   ├── Processor.php         — оркестратор: glob(*.xml+*.json)→parse→enrich→saveJson→send→move + processSingleFile()
-│   ├── SendPolicy.php        — разрешения отправки в 1С по типам услуг (setup.suppliers): statusToType(), checkOrder(), detectFolder()
+│   ├── SendPolicy.php        — галки поставщика: xml_enabled, enabled (API), sale/refund/exchange; checkOrder(), detectFolder()
 │   ├── SetupDiagnostics.php  — диагностика для setup.php: сеть (1С/SFTP/SmartTravel) и пробная запись в рабочие папки
 │   ├── SetupDataExport.php   — ZIP выгрузка серверных данных на ПК (mode=data|full)
 │   ├── ReferenceManager.php  — менеджер справочников: загрузка, поиск, обогащение ORDER полями UID, синхронизация через API 1С
@@ -527,17 +527,20 @@ json
 "setup": {
   "password": "95123",
   "suppliers": {
-    "moyagent": { "sale": true, "refund": false, "exchange": true }
+    "moyagent": { "xml_enabled": true, "enabled": true, "sale": true, "refund": false, "exchange": true }
   }
 }
-Типы услуг соответствуют PRODUCTS[].STATUS: sale = «продажа», refund = «возврат», exchange = «обмен».
+Три независимых блока на setup.php:
+- `xml_enabled` — обработка XML/JSON из папки input/{поставщик}/. Выключено: файлы остаются в папке
+- `enabled` — обмен через API (SFTP, PULL, входящий webhook). Выключено: внешних запросов нет
+- `sale` / `refund` / `exchange` — отправка этого типа услуги в 1С. Типы соответствуют PRODUCTS[].STATUS: sale = «продажа», refund = «возврат», exchange = «обмен»
 Логика (core/SendPolicy.php):
-- Поставщика нет в настройках (новый парсер) → разрешены все типы, поведение как до доработки
+- Поставщика нет в настройках (новый парсер) или ключа нет → галка включена
 - Неизвестный STATUS → отправка разрешена (лучше отправить, чем потерять)
 - Заказ уходит в 1С одним документом, поэтому выключенный тип хотя бы у одного продукта блокирует весь заказ
-- Блокируется только HTTP-отправка: parse, json/, json_api/ и перенос в Processed/ работают всегда
+- Галки типов услуг блокируют только HTTP-отправку: parse, json/, json_api/ и перенос в Processed/ работают, если обработка XML включена
 - Пропуск пишется в logs/api_send.log со статусом SKIP (ApiSender::logSkipped) и строкой INFO в app.log
-Точки применения: Processor::run(), Processor::processSingleFile() (webhook/PULL) и api.php?action=resend.
+Точки применения: Processor::run() и processSingleFile() смотрят xml_enabled; process.php / sftp_sync.php / webhook.php / диагностика смотрят enabled; checkOrder() и api.php?action=resend смотрят sale/refund/exchange.
 Для resend папка поставщика берётся из имени JSON-файла ({папка}_{имя}_{Ymd_His}.json, SendPolicy::detectFolder, совпадение по самому длинному префиксу); имя не распознано → отправка разрешается.
 
 8. SFTP-синхронизатор
@@ -778,7 +781,7 @@ formatAgent() — антидубль (V5): CODE===NAME → одно значен
 Содержимое:
 - Кнопки «📚 Загрузить справочники» (выбор .txt с диска) и «Из папки на сервере» + дата references.last_import; рядом лимиты PHP upload/post
 - Кнопки выгрузки на ПК: «Скачать данные (ZIP)» (refs, текущие settings после слияния base+local, json/json_api, последние 100 input) и «Полный клон (ZIP)» (+весь input + logs). В архиве `config/settings.json` — то, что реально работает на сервере; `settings.local.json` кладётся рядом, если есть. Распаковать в корень parser_v5
-- Карточки поставщиков из ParserManager: галка «Обмен с поставщиком» (полное отключение SFTP/API/webhook/разбора/отправки) и галки «Продажи / Возвраты / Обмены», кнопка «Сохранить»
+- Три отдельных блока из ParserManager: «Обработка XML-файлов из папки», «Обмен через API», «Отправка в 1С» (продажи / возвраты / обмены), кнопка «Сохранить»
 - Секция «Диагностика»: кнопка «Проверить» (не при открытии страницы) — доступность API 1С (HEAD), SFTP, SmartTravel PULL и пробная запись в config/, logs/, json/, json_api/, input/moyagent/, input/smarttravel/, references/, references/import/. Заказ в 1С не отправляется. Итог пишется в app.log: `Setup: диагностика — OK: N, FAIL: M, SKIP: K`
 - Окно «Журнал настроек»: строки app.log по теме настроек (импорт справочников, сохранение галок, пропуски отправки, предупреждения справочников), опрос раз в 3 с, кнопка «Обновить», подгрузка истории при прокрутке вверх
 Каждое изменение галки пишется отдельной строкой: `Setup: «SmartTravel» — «Продажи» - заказы этого типа в 1С не отправляются` (без формулировок «снята/поставлена галка»; сохранение без изменений — «изменений нет»). Такие строки выделены в журнале своим цветом (класс `log-line--setup`, определяется по маркеру `Setup: ` в setup.php и assets/app.js).
@@ -831,8 +834,8 @@ save_api_json	POST	Сохранение отредактированного pay
 data_rows	GET	Строки таблицы заказов для data.php
 sync_references	POST	Синхронизация справочников через API 1С
 import_references	POST	Гибрид: multipart .txt и/или import/ на сервере; сессия Setup; при успехе чистит *.txt и пишет last_import
-setup_get	GET	Поставщики (ParserManager) и галки отправки в 1С; только при сессии setup.php, иначе 403
-setup_save	POST	Сохранение галок в settings.local.json → setup.suppliers; в app.log по строке на каждое изменение (поставщик + тип услуги), в ответе — число изменений; только при сессии setup.php, иначе 403
+setup_get	GET	Поставщики (ParserManager) и галки xml_enabled / enabled / sale / refund / exchange; только при сессии setup.php, иначе 403
+setup_save	POST	Сохранение галок в settings.local.json → setup.suppliers; в app.log по строке на каждое изменение, в ответе — число изменений; только при сессии setup.php, иначе 403
 setup_logs	GET	Журнал настроек: отфильтрованные строки app.log (offset, limit); только при сессии setup.php, иначе 403
 setup_diagnostics	GET	Сеть (1С, SFTP, SmartTravel) и пробная запись в рабочие папки; в app.log одна строка с числом OK/FAIL/SKIP; только при сессии setup.php, иначе 403
 setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zip; сессия setup.php, иначе 403
@@ -851,7 +854,7 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ✅ SFTP-синхронизатор встроен в обработку — при «Запустить» и автообработке (cURL+SFTP)
 ✅ SmartTravel PUSH+PULL: парсер ЖД-билетов, webhook.php, PullSync с прокси, единый парсер для двух режимов
 ✅ Справочники: подстановка UID (ReferenceManager) + импорт выгрузок 1С кнопкой «Загрузить справочники» (ReferenceImporter)
-✅ Страница Setup под паролем: галки «продажи / возвраты / обмены» по поставщикам (SendPolicy), загрузка справочников
+✅ Страница Setup под паролем: три блока по поставщикам (XML из папки, обмен через API, отправка в 1С), загрузка справочников
 В ожидании (⏳)
 ⏳ Сетевой доступ к SFTP-серверу — администратор сети должен открыть порт 22 с сервера парсера к 10.4.175.11
 Известные проблемы (⚠️)
@@ -865,6 +868,8 @@ setup_export_data	GET	ZIP для ПК: mode=data|full; ответ application/zi
 ⚠️ uid_profile в config/settings.json сейчас test — при установке на прод поставить prod (иначе SUPPLIER уйдёт с тестовым UID)
 11. Последние изменения
 Дата	Действие	Файлы
+2026-12-23	Setup: три блока — обработка XML из папки, обмен через API, отправка в 1С. Версия 2.9	setup.php, core/SendPolicy.php, core/Processor.php, webhook.php, api.php, config/version.php, README.md
+2026-12-23	Галка «Обмен с поставщиком» отключает только SFTP/API/webhook; XML из папки обрабатываются	core/Processor.php, core/SendPolicy.php, setup.php
 2026-12-23	Setup: галка «Обмен с поставщиком» полностью отключает SFTP/PULL/webhook, разбор файлов и отправку в 1С. Версия 2.8	setup.php, core/SendPolicy.php, process.php, core/Processor.php, webhook.php, config/version.php, README.md
 2026-12-23	Логи API: проверка 1С при тесте/resend, ответ «1С ответила», пункт Настройки в шапке, галки колонок и фильтров в settings.local.json. Версия 2.7	api.php, api_logs.php, core/ApiSender.php, core/ExternalLog.php, core/SettingsStore.php, index.php, data.php, test.php, config/version.php, README.md
 2026-12-23	Логи API: журнал внешних обращений api_ext.log, понятные пояснения, тех. колонка, динамические галки. Версия 2.6	core/ExternalLog.php, api_logs.php, core/ApiSender.php, core/SftpSync.php, core/PullSync.php, webhook.php, config/version.php, README.md
@@ -983,7 +988,7 @@ Processor поддерживает glob(*.xml + *.json) — для XML и JSON �
 Внешние обращения (1С, поставщики, входящие webhook) писать через ExternalLog::write в logs/api_ext.log: понятный message и tech без паролей. Страница api_logs.php не знает список поставщиков заранее
 Retry при отправке в 1С: api.retry_attempts (0 = одна попытка); переотправка через 🔄 в data.php
 app.js обслуживает только index.php; data.php, api_logs.php и setup.php имеют встроенные скрипты
-Отправка в 1С фильтруется SendPolicy (settings.local.json → setup.suppliers поверх base): снятая галка типа услуги = SKIP в api_send.log, парсинг и json/ при этом не меняются. Галка «Обмен с поставщиком» (`enabled`) полностью отключает SFTP/PULL/webhook, разбор файлов и отправку. Новый парсер подхватывается автоматически (список от ParserManager, по умолчанию все галки включены) — настройки править не нужно
+На setup.php три независимых блока: `xml_enabled` (обработка XML/JSON из папки), `enabled` (обмен через API: SFTP/PULL/webhook), `sale`/`refund`/`exchange` (отправка в 1С). Снятая галка типа услуги = SKIP в api_send.log. Нет ключа — галка включена. Новый парсер подхватывается автоматически (список от ParserManager)
 SFTP встроен в runProcessing(); sftp_sync.php — standalone для отдельного запуска
 ext-curl обязателен (+ поддержка SFTP через libssh2)
 settings.json в git (пароли/API); runtime (last_run, галки, interval, колонки) — в settings.local.json через SettingsStore

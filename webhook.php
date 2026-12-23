@@ -136,9 +136,9 @@ require_once BASE_DIR . '/core/SendPolicy.php';
 $webhookPolicy = new SendPolicy(isset($settings['setup']) ? $settings['setup'] : array());
 if (!$webhookPolicy->isSupplierEnabled($supplier)) {
     http_response_code(403);
-    webhookLog('INFO', "Обмен с поставщиком {$supplier} выключен в настройках");
-    webhookExternalLog($supplier, 'SKIP', 403, 'Входящие данные не приняты: обмен с этим поставщиком выключен');
-    echo json_encode(array('status' => 'error', 'message' => 'Обмен с поставщиком выключен'), JSON_UNESCAPED_UNICODE);
+    webhookLog('INFO', "Обмен через API с поставщиком {$supplier} выключен в настройках");
+    webhookExternalLog($supplier, 'SKIP', 403, 'Входящие данные не приняты: обмен через API с этим поставщиком выключен');
+    echo json_encode(array('status' => 'error', 'message' => 'Обмен через API выключен'), JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -237,6 +237,9 @@ try {
     if ($parser === null) {
         webhookLog('WARNING', "Парсер для supplier={$supplier} не найден, файл сохранён для обработки позже");
         $processMessage = 'Парсер не найден, файл сохранён';
+    } elseif (!$webhookPolicy->isXmlEnabled($supplier)) {
+        webhookLog('INFO', "Обработка XML из папки выключена для {$supplier}, файл {$fileName} сохранён");
+        $processMessage = 'Файл сохранён, обработка XML из папки выключена';
     } else {
         $processor = new Processor(
             BASE_DIR . '/input',

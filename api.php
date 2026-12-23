@@ -938,10 +938,17 @@ switch ($action) {
                         continue;
                     }
 
+                    if ($changedType === 'xml_enabled') {
+                        $setupChanges[] = $isEnabled
+                            ? "Setup: «{$supplierTitle}» — обработка XML-файлов из папки включена"
+                            : "Setup: «{$supplierTitle}» — обработка XML-файлов из папки выключена";
+                        continue;
+                    }
+
                     if ($changedType === 'enabled') {
                         $setupChanges[] = $isEnabled
-                            ? "Setup: «{$supplierTitle}» — обмен с поставщиком включён"
-                            : "Setup: «{$supplierTitle}» — обмен с поставщиком выключен, запросов к нему больше нет";
+                            ? "Setup: «{$supplierTitle}» — обмен через API включён"
+                            : "Setup: «{$supplierTitle}» — обмен через API выключен";
                         continue;
                     }
 

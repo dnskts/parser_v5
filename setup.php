@@ -9,9 +9,9 @@
  *
  * Что здесь есть:
  * 1. Загрузка справочников из выгрузки 1С (references/import/)
- * 2. Галки «продажи / возвраты / обмены» по каждому поставщику:
- *    снятая галка запрещает отправку этого типа услуги в 1С
- *    (разбор файлов и JSON при этом продолжают работать).
+ * 2. Три независимых блока по поставщикам:
+ *    обработка XML из папки, обмен через API, отправка в 1С
+ *    (продажи / возвраты / обмены).
  *
  * Список поставщиков приходит от ParserManager, поэтому новый
  * парсер появляется на странице сам, без правок настроек.
@@ -190,17 +190,55 @@ $isAuthorized = !empty($_SESSION['setup_auth']);
         </section>
 
         <!-- ============================================ -->
-        <!-- ОТПРАВКА В 1С ПО ПОСТАВЩИКАМ                 -->
+        <!-- ОБРАБОТКА XML-ФАЙЛОВ ИЗ ПАПКИ                -->
         <!-- ============================================ -->
         <section class="panel panel--compact">
             <div class="panel__title-row">
                 <div class="panel__title-group">
-                    <h2 class="panel__title panel__title--inline">Отправка в 1С по поставщикам</h2>
+                    <h2 class="panel__title panel__title--inline">Обработка XML-файлов из папки</h2>
                 </div>
             </div>
             <p class="setup__hint">
-                «Обмен с поставщиком» выключает всё: загрузку файлов, запросы по API и отправку в 1С.
-                Снятая галка типа услуги — заказы этого типа в 1С не отправляются, разбор файлов при этом продолжается.
+                Разбор файлов, которые уже лежат в input/поставщик/.
+                Снятая галка — файлы остаются в папке и не обрабатываются.
+                Обмен через API и отправка в 1С этой галкой не управляются.
+            </p>
+            <div id="setup-xml" class="setup__grid">
+                <p class="logs__placeholder">Загрузка настроек...</p>
+            </div>
+        </section>
+
+        <!-- ============================================ -->
+        <!-- ОБМЕН ЧЕРЕЗ API                              -->
+        <!-- ============================================ -->
+        <section class="panel panel--compact">
+            <div class="panel__title-row">
+                <div class="panel__title-group">
+                    <h2 class="panel__title panel__title--inline">Обмен через API</h2>
+                </div>
+            </div>
+            <p class="setup__hint">
+                Внешние запросы к поставщику: SFTP, PULL API и входящие webhook.
+                Снятая галка — парсер не обращается к поставщику и не принимает его данные.
+                Файлы, которые уже лежат в папке, обрабатываются отдельно.
+            </p>
+            <div id="setup-api" class="setup__grid">
+                <p class="logs__placeholder">Загрузка настроек...</p>
+            </div>
+        </section>
+
+        <!-- ============================================ -->
+        <!-- ОТПРАВКА В 1С                                -->
+        <!-- ============================================ -->
+        <section class="panel panel--compact">
+            <div class="panel__title-row">
+                <div class="panel__title-group">
+                    <h2 class="panel__title panel__title--inline">Отправка в 1С</h2>
+                </div>
+            </div>
+            <p class="setup__hint">
+                Продажи, возвраты и обмены по каждому поставщику.
+                Снятая галка типа услуги — заказы этого типа в 1С не отправляются, разбор файлов продолжается.
                 Пропущенные отправки видны в логах API.
             </p>
             <div id="setup-suppliers" class="setup__grid">
@@ -242,6 +280,8 @@ $isAuthorized = !empty($_SESSION['setup_auth']);
         'use strict';
 
         var statusEl = document.getElementById('setup-status');
+        var xmlEl = document.getElementById('setup-xml');
+        var apiEl = document.getElementById('setup-api');
         var suppliersEl = document.getElementById('setup-suppliers');
         var btnSave = document.getElementById('btn-setup-save');
         var btnImportRefs = document.getElementById('btn-import-refs');
@@ -492,93 +532,144 @@ $isAuthorized = !empty($_SESSION['setup_auth']);
         }
 
         /**
-         * Отрисовывает карточки поставщиков с галками типов услуг.
+         * Карточка поставщика: название и папка.
+         *
+         * @param {Object} supplier
+         * @returns {HTMLElement}
+         */
+        function createSupplierCard(supplier) {
+            var card = document.createElement('div');
+            card.className = 'setup__card';
+            card.setAttribute('data-folder', supplier.folder);
+
+            var title = document.createElement('div');
+            title.className = 'setup__card-title';
+            title.textContent = supplier.name || supplier.folder;
+            card.appendChild(title);
+
+            var folder = document.createElement('div');
+            folder.className = 'setup__folder';
+            folder.textContent = supplier.folder;
+            card.appendChild(folder);
+
+            return card;
+        }
+
+        /**
+         * Галка в карточке поставщика.
+         *
+         * @param {string} type — ключ флага
+         * @param {string} labelText
+         * @param {boolean} checked
+         * @returns {HTMLElement}
+         */
+        function createFlagLabel(type, labelText, checked) {
+            var label = document.createElement('label');
+            label.className = 'setup__flag';
+
+            var checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.setAttribute('data-type', type);
+            checkbox.checked = checked;
+
+            label.appendChild(checkbox);
+            label.appendChild(document.createTextNode(labelText));
+            return label;
+        }
+
+        /**
+         * Рисует три независимых блока: XML из папки, обмен через API, отправка в 1С.
          *
          * @param {Array} suppliers — folder, name, flags
          */
         function renderSuppliers(suppliers) {
+            xmlEl.innerHTML = '';
+            apiEl.innerHTML = '';
             suppliersEl.innerHTML = '';
 
             if (!suppliers || !suppliers.length) {
-                suppliersEl.innerHTML = '<p class="logs__placeholder">Парсеры не найдены</p>';
+                var empty = '<p class="logs__placeholder">Парсеры не найдены</p>';
+                xmlEl.innerHTML = empty;
+                apiEl.innerHTML = empty;
+                suppliersEl.innerHTML = empty;
                 return;
             }
 
             for (var i = 0; i < suppliers.length; i++) {
                 var supplier = suppliers[i];
+                var flags = supplier.flags || {};
 
-                var card = document.createElement('div');
-                card.className = 'setup__card';
-                card.setAttribute('data-folder', supplier.folder);
+                var xmlCard = createSupplierCard(supplier);
+                xmlCard.appendChild(createFlagLabel(
+                    'xml_enabled',
+                    'Обрабатывать файлы из папки',
+                    flags.xml_enabled !== false
+                ));
+                xmlEl.appendChild(xmlCard);
 
-                var title = document.createElement('div');
-                title.className = 'setup__card-title';
-                title.textContent = supplier.name || supplier.folder;
-                card.appendChild(title);
+                var apiCard = createSupplierCard(supplier);
+                apiCard.appendChild(createFlagLabel(
+                    'enabled',
+                    'Обмен через API',
+                    flags.enabled !== false
+                ));
+                apiEl.appendChild(apiCard);
 
-                var folder = document.createElement('div');
-                folder.className = 'setup__folder';
-                folder.textContent = supplier.folder;
-                card.appendChild(folder);
-
-                var enabledLabel = document.createElement('label');
-                enabledLabel.className = 'setup__flag setup__flag--master';
-                var enabledBox = document.createElement('input');
-                enabledBox.type = 'checkbox';
-                enabledBox.setAttribute('data-type', 'enabled');
-                enabledBox.checked = !(supplier.flags && supplier.flags.enabled === false);
-                enabledLabel.appendChild(enabledBox);
-                enabledLabel.appendChild(document.createTextNode('Обмен с поставщиком'));
-                card.appendChild(enabledLabel);
-
-                var flags = document.createElement('div');
-                flags.className = 'setup__flags';
+                var sendCard = createSupplierCard(supplier);
+                var sendFlags = document.createElement('div');
+                sendFlags.className = 'setup__flags';
 
                 for (var key in typeLabels) {
                     if (!typeLabels.hasOwnProperty(key)) {
                         continue;
                     }
-
-                    var label = document.createElement('label');
-                    label.className = 'setup__flag';
-
-                    var checkbox = document.createElement('input');
-                    checkbox.type = 'checkbox';
-                    checkbox.setAttribute('data-type', key);
-                    checkbox.checked = !(supplier.flags && supplier.flags[key] === false);
-
-                    label.appendChild(checkbox);
-                    label.appendChild(document.createTextNode(typeLabels[key]));
-                    flags.appendChild(label);
+                    sendFlags.appendChild(createFlagLabel(
+                        key,
+                        typeLabels[key],
+                        flags[key] !== false
+                    ));
                 }
 
-                card.appendChild(flags);
-                suppliersEl.appendChild(card);
+                sendCard.appendChild(sendFlags);
+                suppliersEl.appendChild(sendCard);
+            }
+        }
+
+        /**
+         * Собирает галки из одного блока карточек.
+         *
+         * @param {HTMLElement} container
+         * @param {Object} result — folder -> flags
+         */
+        function collectFromContainer(container, result) {
+            var cards = container.getElementsByClassName('setup__card');
+
+            for (var i = 0; i < cards.length; i++) {
+                var folder = cards[i].getAttribute('data-folder');
+                if (!result[folder]) {
+                    result[folder] = {};
+                }
+                var boxes = cards[i].getElementsByTagName('input');
+
+                for (var j = 0; j < boxes.length; j++) {
+                    var type = boxes[j].getAttribute('data-type');
+                    if (type) {
+                        result[folder][type] = boxes[j].checked;
+                    }
+                }
             }
         }
 
         /**
          * Собирает состояние галок со страницы для отправки на сервер.
          *
-         * @returns {Object} — folder -> { sale: bool, refund: bool, exchange: bool }
+         * @returns {Object} — folder -> { xml_enabled, enabled, sale, refund, exchange }
          */
         function collectSuppliers() {
             var result = {};
-            var cards = suppliersEl.getElementsByClassName('setup__card');
-
-            for (var i = 0; i < cards.length; i++) {
-                var folder = cards[i].getAttribute('data-folder');
-                var boxes = cards[i].getElementsByTagName('input');
-                var flags = {};
-
-                for (var j = 0; j < boxes.length; j++) {
-                    var type = boxes[j].getAttribute('data-type');
-                    if (type) {
-                        flags[type] = boxes[j].checked;
-                    }
-                }
-                result[folder] = flags;
-            }
+            collectFromContainer(xmlEl, result);
+            collectFromContainer(apiEl, result);
+            collectFromContainer(suppliersEl, result);
             return result;
         }
 

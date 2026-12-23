@@ -1,25 +1,31 @@
 <?php
 /**
  * ============================================================
- * ПОЛИТИКА ОТПРАВКИ ЗАКАЗОВ В 1С
+ * ПОЛИТИКА ОБРАБОТКИ, ОБМЕНА И ОТПРАВКИ В 1С
  * ============================================================
  *
- * Для каждого поставщика можно включать и выключать отправку
- * отдельных типов услуг: продажи, возвраты, обмены.
- * Настройки задаются на странице setup.php и хранятся в
- * config/settings.local.json (overlay поверх settings.json):
+ * Для каждого поставщика на странице setup.php три независимых
+ * блока настроек. Хранятся в config/settings.local.json
+ * (overlay поверх settings.json):
  *
  *   "setup": {
  *       "suppliers": {
- *           "moyagent": { "enabled": true, "sale": true, "refund": false, "exchange": true }
+ *           "moyagent": {
+ *               "xml_enabled": true,
+ *               "enabled": true,
+ *               "sale": true,
+ *               "refund": false,
+ *               "exchange": true
+ *           }
  *       }
  *   }
  *
- * Если поставщика в настройках нет (например, только что добавили
- * новый парсер), разрешены все типы — поведение как до доработки.
+ * xml_enabled — обработка XML/JSON из папки input/{поставщик}/
+ * enabled     — обмен через API (SFTP, PULL, входящий webhook)
+ * sale / refund / exchange — отправка этого типа услуги в 1С
  *
- * Политика влияет ТОЛЬКО на HTTP-отправку в 1С: разбор файла,
- * json/, json_api/ и перенос в Processed/ работают всегда.
+ * Если поставщика в настройках нет (например, только что добавили
+ * новый парсер) или ключа нет — считаем включённым, как до доработки.
  * ============================================================
  */
 
@@ -100,6 +106,24 @@ class SendPolicy
     }
 
     /**
+     * Читает булеву галку поставщика. Нет поставщика или ключа — true.
+     *
+     * @param string $folder
+     * @param string $key
+     * @return bool
+     */
+    private function flagOrDefault($folder, $key)
+    {
+        if (!isset($this->suppliers[$folder]) || !is_array($this->suppliers[$folder])) {
+            return true;
+        }
+        if (!isset($this->suppliers[$folder][$key])) {
+            return true;
+        }
+        return (bool)$this->suppliers[$folder][$key];
+    }
+
+    /**
      * Разрешена ли отправка этого типа услуги для поставщика.
      *
      * @param string $folder — папка поставщика
@@ -108,23 +132,24 @@ class SendPolicy
      */
     public function isTypeEnabled($folder, $type)
     {
-        if (!$this->isSupplierEnabled($folder)) {
-            return false;
-        }
-
-        if (!isset($this->suppliers[$folder]) || !is_array($this->suppliers[$folder])) {
-            return true;
-        }
-
-        $flags = $this->suppliers[$folder];
-        if (!isset($flags[$type])) {
-            return true;
-        }
-        return (bool)$flags[$type];
+        return $this->flagOrDefault($folder, $type);
     }
 
     /**
-     * Включён ли обмен с поставщиком целиком.
+     * Включена ли обработка XML/JSON из локальной папки поставщика.
+     * Обмен через API и отправка в 1С этой галкой не управляются.
+     *
+     * @param string $folder — папка поставщика
+     * @return bool
+     */
+    public function isXmlEnabled($folder)
+    {
+        return $this->flagOrDefault($folder, 'xml_enabled');
+    }
+
+    /**
+     * Включён ли обмен через API с поставщиком (SFTP, PULL, webhook).
+     * Разбор XML из локальной папки эта галка не выключает.
      * Нет ключа enabled — считаем включённым (как до доработки).
      *
      * @param string $folder — папка поставщика
@@ -132,13 +157,7 @@ class SendPolicy
      */
     public function isSupplierEnabled($folder)
     {
-        if (!isset($this->suppliers[$folder]) || !is_array($this->suppliers[$folder])) {
-            return true;
-        }
-        if (!isset($this->suppliers[$folder]['enabled'])) {
-            return true;
-        }
-        return (bool)$this->suppliers[$folder]['enabled'];
+        return $this->flagOrDefault($folder, 'enabled');
     }
 
     /**
@@ -150,16 +169,12 @@ class SendPolicy
      */
     public function getSupplierFlags($folder)
     {
-        $flags = array('enabled' => $this->isSupplierEnabled($folder));
+        $flags = array(
+            'xml_enabled' => $this->isXmlEnabled($folder),
+            'enabled'     => $this->isSupplierEnabled($folder)
+        );
         foreach (self::getTypes() as $type) {
-            // Для карточки Setup показываем сохранённые типы даже если обмен выключен
-            if (!isset($this->suppliers[$folder]) || !is_array($this->suppliers[$folder])) {
-                $flags[$type] = true;
-            } elseif (!isset($this->suppliers[$folder][$type])) {
-                $flags[$type] = true;
-            } else {
-                $flags[$type] = (bool)$this->suppliers[$folder][$type];
-            }
+            $flags[$type] = $this->isTypeEnabled($folder, $type);
         }
         return $flags;
     }
@@ -178,13 +193,6 @@ class SendPolicy
     public function checkOrder($folder, $orderData)
     {
         $result = array('allowed' => true, 'blocked_type' => '', 'blocked_status' => '');
-
-        if ($folder !== '' && !$this->isSupplierEnabled($folder)) {
-            $result['allowed'] = false;
-            $result['blocked_type'] = 'enabled';
-            $result['blocked_status'] = 'обмен с поставщиком выключен';
-            return $result;
-        }
 
         if ($folder === ''
             || !is_array($orderData)
@@ -264,10 +272,11 @@ class SendPolicy
                 : array();
 
             $row = array(
-                'enabled' => isset($flags['enabled']) ? (bool)$flags['enabled'] : true
+                'xml_enabled' => isset($flags['xml_enabled']) ? (bool)$flags['xml_enabled'] : true,
+                'enabled'     => isset($flags['enabled']) ? (bool)$flags['enabled'] : true
             );
             foreach (self::getTypes() as $type) {
-                // Интерфейс присылает все три ключа; отсутствующий считаем включённым
+                // Интерфейс присылает все ключи; отсутствующий считаем включённым
                 $row[$type] = isset($flags[$type]) ? (bool)$flags[$type] : true;
             }
             $normalized[$folder] = $row;

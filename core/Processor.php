@@ -52,7 +52,7 @@ class Processor
     /** @var ReferenceManager Менеджер справочников */
     private $referenceManager;
 
-    /** @var SendPolicy Разрешения на отправку в 1С по типам услуг */
+    /** @var SendPolicy Галки XML из папки, обмена через API и отправки в 1С */
     private $sendPolicy;
 
     /**
@@ -87,7 +87,7 @@ class Processor
         $refSettings = isset($settings['references']) ? $settings['references'] : array();
         $this->referenceManager = new ReferenceManager($referencesDir, $this->logger, $refSettings);
 
-        // Галки «продажи / возвраты / обмены» по поставщикам со страницы setup.php
+        // Галки поставщиков со страницы setup.php: XML из папки, API, отправка в 1С
         $setupConfig = isset($settings['setup']) ? $settings['setup'] : array();
         $this->sendPolicy = new SendPolicy($setupConfig);
     }
@@ -137,7 +137,8 @@ class Processor
         // Сначала ищем файлы. В 1С ходим только если что-то нашлось.
         $jobs = array();
         foreach ($folders as $folder) {
-            if (!$this->sendPolicy->isSupplierEnabled($folder)) {
+            // Галка «Обработка XML-файлов из папки» — файлы остаются на месте
+            if (!$this->sendPolicy->isXmlEnabled($folder)) {
                 continue;
             }
 
@@ -327,7 +328,11 @@ class Processor
         $fileName = basename($filePath);
         $supplierDir = $this->inputDir . DIRECTORY_SEPARATOR . $folder;
 
-        if (!$this->sendPolicy->isSupplierEnabled($folder)) {
+        // Обмен через API мог сохранить файл, но разбор папки выключен
+        if (!$this->sendPolicy->isXmlEnabled($folder)) {
+            $this->logger->info(
+                "Обработка XML из папки выключена для {$folder} — файл {$fileName} оставлен"
+            );
             return $result;
         }
 

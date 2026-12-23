@@ -137,7 +137,7 @@ class SetupDiagnostics
         $sftpFolder = ExternalLog::peerFromLocalPath(isset($sftp['local_path']) ? $sftp['local_path'] : '');
         $sftpPolicy = new SendPolicy(isset($settings['setup']) ? $settings['setup'] : array());
         if (!$sftpPolicy->isSupplierEnabled($sftpFolder)) {
-            return $this->row('sftp', 'SFTP Мой агент', 'skip', 0, 'обмен с поставщиком выключен');
+            return $this->row('sftp', 'SFTP Мой агент', 'skip', 0, 'обмен через API выключен');
         }
 
         $host = isset($sftp['host']) ? trim((string)$sftp['host']) : '';
@@ -178,7 +178,7 @@ class SetupDiagnostics
         require_once __DIR__ . '/SendPolicy.php';
         $pullPolicy = new SendPolicy(isset($settings['setup']) ? $settings['setup'] : array());
         if (!$pullPolicy->isSupplierEnabled('smarttravel')) {
-            return $this->row('smarttravel', 'SmartTravel PULL', 'skip', 0, 'обмен с поставщиком выключен');
+            return $this->row('smarttravel', 'SmartTravel PULL', 'skip', 0, 'обмен через API выключен');
         }
 
         $started = microtime(true);
