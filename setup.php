@@ -78,13 +78,15 @@ $isAuthorized = !empty($_SESSION['setup_auth']);
                 <div>
                     <h1 class="header__title">XML Parser <span class="header__version"><?php echo htmlspecialchars($appVersion); ?></span></h1>
                 </div>
-                <nav class="nav">
-                    <a href="index.php" class="nav__link">Панель управления</a>
-                    <a href="data.php" class="nav__link">Обработанные заказы</a>
-                    <a href="api_logs.php" class="nav__link">Логи API</a>
-                    <a href="test.php" class="nav__link">Тесты</a>
-                    <a href="setup.php" class="nav__link nav__link--active">⚙ Setup</a>
-                </nav>
+                <div class="header__right">
+                    <nav class="nav">
+                        <a href="index.php" class="nav__link">Панель управления</a>
+                        <a href="data.php" class="nav__link">Обработанные заказы</a>
+                        <a href="api_logs.php" class="nav__link">Логи API</a>
+                        <a href="test.php" class="nav__link">Тесты</a>
+                    </nav>
+                    <a href="setup.php" class="nav__gear nav__gear--active" title="Настройки" aria-label="Настройки">⚙</a>
+                </div>
             </div>
         </div>
     </header>

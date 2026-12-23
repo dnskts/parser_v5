@@ -71,6 +71,11 @@ if (isset($_GET['action'])) {
             if ($peer !== '' && isset($parserNames[$peer])) {
                 $entries[$i]['peer_name'] = $parserNames[$peer];
             }
+            $peerName = isset($entries[$i]['peer_name']) ? (string)$entries[$i]['peer_name'] : $peer;
+            $direction = isset($entries[$i]['direction']) ? (string)$entries[$i]['direction'] : 'out';
+            $parties = $externalLog->labelParties($direction, $peerName);
+            $entries[$i]['sender_label'] = $parties['sender'];
+            $entries[$i]['receiver_label'] = $parties['receiver'];
         }
         $filters = $externalLog->collectFilters($entries, $parserNames);
         echo json_encode(array(
@@ -182,13 +187,15 @@ if (isset($_GET['action'])) {
                     <h1 class="header__title">XML Parser <span class="header__version"><?php echo htmlspecialchars($appVersion); ?></span></h1>
                     <p class="header__subtitle">Внешние обращения: 1С и поставщики</p>
                 </div>
-                <nav class="nav">
-                    <a href="index.php" class="nav__link">Панель управления</a>
-                    <a href="data.php" class="nav__link">Обработанные заказы</a>
-                    <a href="api_logs.php" class="nav__link nav__link--active">Логи API</a>
-                    <a href="setup.php" class="nav__link">Настройки</a>
-                    <a href="test.php" class="nav__link">Тесты</a>
-                </nav>
+                <div class="header__right">
+                    <nav class="nav">
+                        <a href="index.php" class="nav__link">Панель управления</a>
+                        <a href="data.php" class="nav__link">Обработанные заказы</a>
+                        <a href="api_logs.php" class="nav__link nav__link--active">Логи API</a>
+                        <a href="test.php" class="nav__link">Тесты</a>
+                    </nav>
+                    <a href="setup.php" class="nav__gear" title="Настройки" aria-label="Настройки">⚙</a>
+                </div>
             </div>
         </div>
     </header>
@@ -208,7 +215,7 @@ if (isset($_GET['action'])) {
 
             <div class="api-filters" id="api-filters">
                 <div class="api-filters__group">
-                    <div class="api-filters__title">Кто</div>
+                    <div class="api-filters__title">Система</div>
                     <div class="api-filters__list" id="filter-peers"></div>
                 </div>
                 <div class="api-filters__group">
@@ -226,8 +233,9 @@ if (isset($_GET['action'])) {
                     <thead>
                         <tr>
                             <th data-col="timestamp">Дата/время</th>
-                            <th data-col="direction">Куда</th>
-                            <th data-col="peer">Кто</th>
+                            <th data-col="sender">Отправитель</th>
+                            <th data-col="receiver">Получатель</th>
+                            <th data-col="peer">Система</th>
                             <th data-col="transport">Способ связи</th>
                             <th data-col="operation">Что сделали</th>
                             <th data-col="status">Результат</th>
@@ -240,7 +248,7 @@ if (isset($_GET['action'])) {
                         </tr>
                     </thead>
                     <tbody id="api-body">
-                        <tr><td colspan="12" class="api-empty">Загрузка...</td></tr>
+                        <tr><td colspan="13" class="api-empty">Загрузка...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -266,8 +274,9 @@ if (isset($_GET['action'])) {
         var prefs={peers:{},operations:{},columns:{}};
         var COLUMN_DEFS=[
             {id:'timestamp',label:'Дата/время'},
-            {id:'direction',label:'Куда'},
-            {id:'peer',label:'Кто'},
+            {id:'sender',label:'Отправитель'},
+            {id:'receiver',label:'Получатель'},
+            {id:'peer',label:'Система'},
             {id:'transport',label:'Способ связи'},
             {id:'operation',label:'Что сделали'},
             {id:'status',label:'Результат'},
@@ -440,7 +449,8 @@ if (isset($_GET['action'])) {
                 var fileName=e.file||e.json_file||'';
                 h+='<tr class="'+rowCls.trim()+'" data-key="'+esc(key)+'">'
                     +'<td data-col="timestamp" style="white-space:nowrap">'+esc(e.timestamp)+'</td>'
-                    +'<td data-col="direction">'+esc(e.direction_label||'')+'</td>'
+                    +'<td data-col="sender">'+esc(e.sender_label||'')+'</td>'
+                    +'<td data-col="receiver">'+esc(e.receiver_label||'')+'</td>'
                     +'<td data-col="peer">'+esc(e.peer_name||e.peer||'')+'</td>'
                     +'<td data-col="transport">'+esc(e.transport_label||e.transport||'')+'</td>'
                     +'<td data-col="operation">'+esc(e.operation_label||e.operation||'')+'</td>'

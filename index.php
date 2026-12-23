@@ -30,13 +30,15 @@ $refsLastImportLabel = !empty($settings['references']['last_import'])
                     <h1 class="header__title">XML Parser <span class="header__version"><?php echo htmlspecialchars($appVersion); ?></span></h1>
                 </div>
                 <!-- Навигация между страницами -->
-                <nav class="nav">
-                    <a href="index.php" class="nav__link nav__link--active">Панель управления</a>
-                    <a href="data.php" class="nav__link">Обработанные заказы</a>
-                    <a href="api_logs.php" class="nav__link">Логи API</a>
-                    <a href="setup.php" class="nav__link">Настройки</a>
-                    <a href="test.php" class="nav__link">Тесты</a>
-                </nav>
+                <div class="header__right">
+                    <nav class="nav">
+                        <a href="index.php" class="nav__link nav__link--active">Панель управления</a>
+                        <a href="data.php" class="nav__link">Обработанные заказы</a>
+                        <a href="api_logs.php" class="nav__link">Логи API</a>
+                        <a href="test.php" class="nav__link">Тесты</a>
+                    </nav>
+                    <a href="setup.php" class="nav__gear" title="Настройки" aria-label="Настройки">⚙</a>
+                </div>
             </div>
         </div>
     </header>
@@ -85,20 +87,6 @@ $refsLastImportLabel = !empty($settings['references']['last_import'])
                         </button>
                     </div>
                 </div>
-
-                <!-- Дата импорта справочников + Setup, прижаты к правому краю -->
-                <div class="control-group control-group--right">
-                    <div class="control-group__buttons">
-                        <span class="panel__refs-import"
-                              title="Дата последнего импорта справочников (Setup → Загрузить справочники)"><?php
-                            echo htmlspecialchars($refsLastImportLabel);
-                        ?></span>
-                        <a href="setup.php" class="btn btn--outline btn--icon"
-                           title="Setup — загрузка справочников и отправка в 1С по поставщикам">
-                            ⚙
-                        </a>
-                    </div>
-                </div>
             </div>
 
             <!-- Строка статуса -->
@@ -110,6 +98,10 @@ $refsLastImportLabel = !empty($settings['references']['last_import'])
                     Авто: выкл
                 </span>
                 <span id="last-run" class="panel__last-run"></span>
+                <span class="panel__refs-import"
+                      title="Дата последнего импорта справочников (Setup → Загрузить справочники)"><?php
+                    echo htmlspecialchars($refsLastImportLabel);
+                ?></span>
             </div>
         </section>
 

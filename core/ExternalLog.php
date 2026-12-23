@@ -332,6 +332,9 @@ class ExternalLog
         if ($entry['peer_name'] === '') {
             $entry['peer_name'] = ($entry['peer'] === '1c') ? '1С' : $entry['peer'];
         }
+        $parties = $this->labelParties($entry['direction'], $entry['peer_name']);
+        $entry['sender_label'] = $parties['sender'];
+        $entry['receiver_label'] = $parties['receiver'];
         $entry['message'] = $this->humanizeMessage($entry);
         return $entry;
     }
@@ -352,13 +355,38 @@ class ExternalLog
     }
 
     /**
+     * Отправитель и получатель для таблицы логов.
+     * Исходящий запрос: парсер → внешняя система.
+     * Входящие данные и ответ: внешняя система → парсер.
+     *
+     * @param string $direction
+     * @param string $peerName
+     * @return array sender, receiver
+     */
+    public function labelParties($direction, $peerName)
+    {
+        $peerName = (string)$peerName;
+        $ourName = 'Парсер';
+        if ($direction === 'in' || $direction === 'reply') {
+            return array(
+                'sender'   => $peerName,
+                'receiver' => $ourName
+            );
+        }
+        return array(
+            'sender'   => $ourName,
+            'receiver' => $peerName
+        );
+    }
+
+    /**
      * @param string $transport
      * @return string
      */
     public function labelTransport($transport)
     {
         $map = array(
-            'http'    => 'По сети',
+            'http'    => 'API',
             'sftp'    => 'Обмен файлами',
             'webhook' => 'Входящее уведомление'
         );
